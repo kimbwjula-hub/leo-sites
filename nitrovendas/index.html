@@ -50,7 +50,9 @@ main{max-width:640px;margin:0 auto;padding-bottom:calc(30px + env(safe-area-inse
 .av{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px}
 .cb{flex:1;min-width:0;padding:12px 0;border-bottom:1px solid var(--line)}
 .l1,.l2{display:flex;align-items:center;gap:8px}
-.l1 b{flex:1;min-width:0;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l1 .ph-n{flex:none;font-size:12px;font-weight:500;color:var(--mut)}
+.l1 .tm{margin-left:auto}
+.l1 b{flex:0 1 auto;min-width:0;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tm{font-size:12px;color:var(--mut);white-space:nowrap}
 .tm.r{color:var(--red)}.tm.g{color:var(--g2);font-weight:600}
 .l2{margin-top:2px}
@@ -809,7 +811,7 @@ $("#nicheBtn").onclick = function () { $$(".niche").forEach(function (b) { b.cla
 // ---------- render ----------
 function render() {
   var o = L(), n = N();
-  if (["replies", "resp", "p3", "lost"].indexOf(ST.tab) < 0) ST.q = "";
+  if (["replies", "resp", "p3", "lost", "sites"].indexOf(ST.tab) < 0) ST.q = "";
   $("#nicheBtn").textContent = n.short;
   var H = hojeOn(), ok = function (t) { return !H || isToday(t); };
   var nP1 = o.replies.filter(function (c) { return !c.replied && !c.replied2 && ok(c.contacted || c.updated); }).length;
@@ -832,7 +834,7 @@ function render() {
   else if (ST.tab === "sites") v.innerHTML = vSites(o);
   else v.innerHTML = vSales(o);
 }
-document.addEventListener("input", function (e) { if (e.target.id === "q") { ST.q = e.target.value; var el = $("#view"), sc = el.querySelector(".list"); if (sc) { var o = L(); el.innerHTML = ST.tab === "resp" ? vResp(o) : ST.tab === "p3" ? vP3(o) : ST.tab === "lost" ? vLost(o) : vReplies(o); var i = $("#q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } } });
+document.addEventListener("input", function (e) { if (e.target.id === "q") { ST.q = e.target.value; var el = $("#view"), sc = el.querySelector(".list") || el.querySelector(".srch"); if (sc) { var o = L(); el.innerHTML = ST.tab === "resp" ? vResp(o) : ST.tab === "p3" ? vP3(o) : ST.tab === "lost" ? vLost(o) : ST.tab === "sites" ? vSites(o) : vReplies(o); var i = $("#q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } } });
 $("#nav").onclick = function (e) { var b = e.target.closest("[data-tab]"); if (!b) return; ST.tab = b.dataset.tab; render(); window.scrollTo(0, 0); };
 
 function head() { return ""; }
@@ -853,7 +855,7 @@ function hhmm(t) {
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 function chatRow(c, l2, tm, tmCls, badge) {
-  return '<button class="chat" data-a="open" data-id="' + esc(c.id) + '">' + av(c) + '<span class="cb"><span class="l1"><b>' + esc(dn(c)) + '</b><span class="tm ' + (tmCls || "") + '">' + tm + '</span></span><span class="l2">' + l2 + (badge ? '<i class="bdg">' + badge + "</i>" : "") + "</span></span></button>";
+  return '<button class="chat" data-a="open" data-id="' + esc(c.id) + '">' + av(c) + '<span class="cb"><span class="l1"><b>' + esc(dn(c)) + '</b>' + (function () { var ph = c.wa || c.phone; return ph ? '<span class="ph-n">' + esc(fmtPhone(ph)) + '</span>' : ''; })() + '<span class="tm ' + (tmCls || "") + '">' + tm + '</span></span><span class="l2">' + l2 + (badge ? '<i class="bdg">' + badge + "</i>" : "") + "</span></span></button>";
 }
 function sec(t, cls) { return '<div class="sec ' + (cls || "") + '">' + t + "</div>"; }
 
@@ -976,7 +978,7 @@ function vReplies0(o) {
   if (all0.length && !all.length) return extHoje(all0, tP1, "Ninguém recebeu a saudação hoje.");
   if (!all.length) return '<div class="empty"><h3>Funil P1 vazio</h3><p>Saudação enviada · aguardando resposta. Quem receber a saudação aparece aqui.' + (nr ? "<br>" + nr + " já respondeu: veja Funil P2 e P3." : "") + (o.snoozed.length ? "<br>" + o.snoozed.length + " agendado(s) para depois." : "") + "</p></div>";
   h += hojeBar(all0.length, all0.filter(function (c) { return isToday(tP1(c)); }).length) + '<div class="day">Saudação enviada · aguardando resposta: <b>' + all.length + "</b></div>";
-  if (all.length > 8) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar" value="' + esc(ST.q || "") + '">';
+  if (all.length > 3) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar nome ou WhatsApp" value="' + esc(ST.q || "") + '">';
   var q = normKey(ST.q || ""), list = all, t = now();
   if (q) list = list.filter(function (c) { return qHit(c, q); });
   var old = list.filter(function (c) { return t - (c.contacted || c.updated || t) >= 86400; });
@@ -1002,7 +1004,7 @@ function vResp0(o) {
   if (!all.length) return '<div class="empty"><h3>Funil P2 vazio</h3><p>Responderam à saudação · o funil será enviado. Quem responder a saudação aparece aqui.</p></div>';
   var fin = all.filter(function (c) { return c.funnel === "concluido"; }), go = all.filter(function (c) { return c.funnel !== "concluido"; });
   var h = hojeBar(all0.length, all0.filter(function (c) { return isToday(tP2(c)); }).length) + '<div class="day">Responderam à saudação · o funil será enviado<br>Total: <b>' + all.length + "</b> · Funil enviado: <b>" + fin.length + "</b></div>";
-  if (all.length > 8) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar" value="' + esc(ST.q || "") + '">';
+  if (all.length > 3) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar nome ou WhatsApp" value="' + esc(ST.q || "") + '">';
   var q = normKey(ST.q || "");
   var f = function (l) { return q ? l.filter(function (c) { return qHit(c, q); }) : l; };
   fin = f(fin); go = f(go);
@@ -1390,7 +1392,7 @@ function vLost(o) {
   if (all0.length && !all.length) return extHoje(all0, tL, "Ninguém foi arquivado hoje.");
   if (!all.length) return '<div class="empty"><h3>Ninguém aqui</h3><p>Quem você marcar como "Não quis" aparece aqui. Dá para voltar a empresa para o funil.</p></div>';
   var h = hojeBar(all0.length, all0.filter(function (c) { return isToday(tL(c)); }).length) + '<div class="day">Não quis: <b>' + all.filter(function (c) { return !c.wa_invalid; }).length + "</b> · Sem WhatsApp: <b>" + all.filter(function (c) { return c.wa_invalid; }).length + "</b></div>";
-  if (all.length > 8) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar" value="' + esc(ST.q || "") + '">';
+  if (all.length > 3) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar nome ou WhatsApp" value="' + esc(ST.q || "") + '">';
   var q = normKey(ST.q || "");
   if (q) all = all.filter(function (c) { return qHit(c, q); });
   var no = all.filter(function (c) { return !c.wa_invalid; }), inv = all.filter(function (c) { return c.wa_invalid; });
@@ -1411,7 +1413,7 @@ function vP30(o) {
   if (all0.length && !all.length) return extHoje(all0, tP3, "Ninguém respondeu o funil hoje.");
   if (!all.length) return '<div class="empty"><h3>Funil P3 vazio</h3><p>Responderam à mensagem do funil · conversar e fechar. Quem responder o funil aparece aqui.</p></div>';
   var h = hojeBar(all0.length, all0.filter(function (c) { return isToday(tP3(c)); }).length) + '<div class="day">Responderam à mensagem do funil · conversar e fechar<br>Total: <b>' + all.length + "</b></div>";
-  if (all.length > 8) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar" value="' + esc(ST.q || "") + '">';
+  if (all.length > 3) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar nome ou WhatsApp" value="' + esc(ST.q || "") + '">';
   var q = normKey(ST.q || "");
   if (q) all = all.filter(function (c) { return qHit(c, q); });
   return h + '<div class="list">' + sec("Responderam o funil · " + all.length) + all.map(function (c) {
@@ -1426,6 +1428,9 @@ function vSites(o) {
   if (tot) h += hojeBar(tot, hj);
   if (tot && !o.making.length && !o.sent.length) return h + '<div class="empty"><p>Nenhum interessado novo hoje.</p></div>';
   if (!ST.settings.dl) h += '<div class="note">Baixe o arquivo do prompt uma vez.<button class="btn" data-a="dl">Baixar</button></div>';
+  if (tot > 3) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar nome ou WhatsApp" value="' + esc(ST.q || "") + '">';
+  var sq = normKey(ST.q || ""); if (sq) o = Object.assign({}, o, { making: o.making.filter(function (c) { return qHit(c, sq); }), sent: o.sent.filter(function (c) { return qHit(c, sq); }) });
+  if (!o.making.length && !o.sent.length && sq) return h + '<div class="empty"><p>Ninguém encontrado.</p></div>';
   if (!o.making.length && !o.sent.length) return h + '<div class="empty"><h3>Nenhum interessado</h3><p>Quando a empresa topar, abra ela no Funil P3 e toque em Quer site.</p></div>';
   h += '<div class="list">';
   if (o.sent.length) h += sec("Site pronto · " + o.sent.length) + o.sent.map(function (c) {
