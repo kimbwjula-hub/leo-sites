@@ -713,7 +713,7 @@ function undoer(before, msg) {
 function now() { return Math.floor(Date.now() / 1000); }
 function extHoje(all0, tf, msg) { return hojeBar(all0.length, all0.filter(function (c) { return isToday(tf(c)); }).length) + '<div class="empty"><p>' + msg + '</p></div>'; }
 function hojeOn() { if (ST.hoje == null) { try { ST.hoje = localStorage.getItem("nitro_hoje") === "1"; } catch (e) { ST.hoje = false; } } return ST.hoje; }
-function hojeF(list, tf) { return hojeOn() ? list.filter(function (c) { return isToday(tf(c)); }) : list; }
+function hojeF(list, tf) { return hojeOn() && !ST.q ? list.filter(function (c) { return isToday(tf(c)); }) : list; }
 function hojeBar(total, hoje) { var on = hojeOn(); return '<div class="hj"><button data-hj="0" class="' + (on ? "" : "on") + '">Todos <b>' + total + '</b></button><button data-hj="1" class="' + (on ? "on" : "") + '">Só hoje <b>' + hoje + "</b></button></div>"; }
 document.addEventListener("click", function (e) { var b = e.target.closest("[data-hj]"); if (!b) return; ST.hoje = b.dataset.hj === "1"; try { localStorage.setItem("nitro_hoje", ST.hoje ? "1" : "0"); } catch (x) {} render(); window.scrollTo(0, 0); });
 function isToday(t) { if (!t) return false; var d = new Date(t * 1000), n = new Date(); return d.toDateString() === n.toDateString(); }
