@@ -237,6 +237,7 @@ body:has(#xpage) .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 .sb-q{padding:0 12px 8px}
 .sb-q .sb-in{height:42px;font-size:15px}
 #sbList{border-top:1px solid var(--line)}
+.sb-day{padding:10px 16px 6px;background:var(--bg);font:700 12px/1 system-ui,sans-serif;letter-spacing:.04em;color:var(--muted);border-bottom:1px solid var(--line)}.sb-day b{margin-left:6px;background:var(--line);border-radius:99px;padding:2px 7px;font-size:11px;color:var(--ink)}
 .sb-row{padding:12px 16px;border-bottom:1px solid var(--line);background:#fff}
 .sb-row.ab{background:#f7fbfa}
 .sb-top{display:flex;align-items:center;gap:12px}
@@ -1179,6 +1180,13 @@ function sbFileUI() {
   if (has) { $("#sbFn").textContent = SB.zipName; $("#sbFs").textContent = SB.files.length + " arquivos · " + sbKb(SB.zipSize); }
 }
 function sbLink(u, cls) { return '<a class="' + (cls || "") + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u.replace(/^https:\/\//, "")) + "</a>"; }
+function sbDia(q) {
+  var d = q ? new Date(q) : null; if (!d || isNaN(d)) return { k: "0", t: "Sem data", h: "" };
+  var n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), n.getDate()), b = new Date(d.getFullYear(), d.getMonth(), d.getDate()), df = Math.round((a - b) / 864e5);
+  var hr = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  var dt = ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear();
+  return { k: String(10000000 - Math.floor(b / 864e5)), t: df <= 0 ? "Hoje" : df === 1 ? "Ontem" : dt, h: (df <= 1 ? "" : dt + " ") + hr, hr: hr };
+}
 function sbLista() {
   var el = $("#sbList"); if (!el || !SB.sites) return;
   var c = $("#sbCount"); if (c) c.textContent = SB.sites.length ? SB.sites.length + (SB.sites.length === 1 ? " site" : " sites") : "";
@@ -1188,12 +1196,16 @@ function sbLista() {
   if (!SB.sites.length) { el.innerHTML = '<div class="empty"><p>Nenhum site publicado ainda. O primeiro que você enviar aparece aqui.</p></div>'; return; }
   var q = sbSlug(SB.q), lst = SB.sites.filter(function (s) { return !q || s.nome.indexOf(q) >= 0; });
   if (!lst.length) { el.innerHTML = '<div class="empty"><p>Nenhum site com esse nome.</p></div>'; return; }
+  lst = lst.slice().sort(function (x, y) { return (Date.parse(y.quando) || 0) - (Date.parse(x.quando) || 0); });
+  var ultDia = null;
   el.innerHTML = lst.map(function (s) {
+    var dia = sbDia(s.quando), cab = "";
+    if (dia.k !== ultDia) { ultDia = dia.k; var qt = lst.filter(function (z) { return sbDia(z.quando).k === dia.k; }).length; cab = '<div class="sb-day">' + esc(dia.t) + ' <b>' + qt + '</b></div>'; }
     var nn = esc(s.nome), ab = SB.open === s.nome, on = s.ativo !== false, url = "https://" + s.pages;
     var extra = (s.dominios || []).filter(function (d) { return !/\.pages\.dev$/.test(d); });
-    var h = '<div class="sb-row' + (on ? "" : " off") + (ab ? " ab" : "") + '"><div class="sb-top">' +
+    var h = cab + '<div class="sb-row' + (on ? "" : " off") + (ab ? " ab" : "") + '"><div class="sb-top">' +
       '<button class="sb-rt" data-sb="abrir" data-n="' + nn + '" aria-expanded="' + ab + '"><span class="sb-av">' + esc(s.nome.charAt(0).toUpperCase()) + '</span><span class="sb-tx"><b>' + nn + '</b><small>' + esc(s.pages) + (extra.length ? " · " + esc(extra.join(", ")) : "") + '</small>' +
-      '<em class="sb-st">' + (on ? "No ar" : "Fora do ar") + "</em></span></button>" +
+      '<em class="sb-st">' + (on ? "No ar" : "Fora do ar") + (dia.hr ? " · enviado às " + dia.hr : "") + "</em></span></button>" +
       '<button class="sb-sw' + (on ? " on" : "") + '" data-sb="ar" data-n="' + nn + '" data-on="' + (on ? 1 : 0) + '" role="switch" aria-checked="' + on + '" aria-label="' + (on ? "Tirar do ar" : "Colocar no ar") + '"><i></i></button></div>';
     if (ab) {
       h += '<div class="sb-ac">' +
