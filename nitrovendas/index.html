@@ -246,6 +246,7 @@ body:has(#xpage) .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 .sb-row.off .sb-av{background:#eceff0;color:var(--mut)}
 .sb-tx{min-width:0;display:flex;flex-direction:column}
 .sb-tx b{font-size:15.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-tx small.sb-ph{color:var(--ink);font-weight:600}
 .sb-tx small{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb-st{font-style:normal;font-size:11.5px;font-weight:700;color:var(--g);margin-top:2px}
 .sb-row.off .sb-st{color:var(--red)}
@@ -392,6 +393,15 @@ function fill(t, v) {
 }
 var WA_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.6.7.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg>';
 // ---------- leitura da lista colada ----------
+function qHit(c, q) {
+  if (normKey(c.name + " " + c.city).indexOf(q) >= 0) return true;
+  if (!/^[0-9]{3,}$/.test(q)) return false;
+  return [c.wa, c.phone].some(function (v) { var d = String(v || "").replace(/\D/g, ""); return d && d.indexOf(q) >= 0; });
+}
+function sbLead(nome) {
+  var r = null; (ST.companies || []).some(function (c) { var sl = sbSlug(c.name); if (sl && (sl === nome || (sl.length > 5 && (nome.indexOf(sl) === 0 || sl.indexOf(nome) === 0)))) { r = c; return true; } return false; });
+  return r;
+}
 function normKey(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, ""); }
 var HEAD = {
   nome: "name", empresa: "name", nomedaempresa: "name", title: "name", name: "name", razaosocial: "name", nomefantasia: "name", estabelecimento: "name", negocio: "name", cliente: "name", empresas: "name",
@@ -966,7 +976,7 @@ function vReplies0(o) {
   h += hojeBar(all0.length, all0.filter(function (c) { return isToday(tP1(c)); }).length) + '<div class="day">Saudação enviada · aguardando resposta: <b>' + all.length + "</b></div>";
   if (all.length > 8) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar" value="' + esc(ST.q || "") + '">';
   var q = normKey(ST.q || ""), list = all, t = now();
-  if (q) list = list.filter(function (c) { return normKey(c.name + " " + c.city).indexOf(q) >= 0; });
+  if (q) list = list.filter(function (c) { return qHit(c, q); });
   var old = list.filter(function (c) { return t - (c.contacted || c.updated || t) >= 86400; });
   var rec = list.filter(function (c) { return t - (c.contacted || c.updated || t) < 86400; });
   var row = function (c) {
@@ -992,7 +1002,7 @@ function vResp0(o) {
   var h = hojeBar(all0.length, all0.filter(function (c) { return isToday(tP2(c)); }).length) + '<div class="day">Responderam à saudação · o funil será enviado<br>Total: <b>' + all.length + "</b> · Funil enviado: <b>" + fin.length + "</b></div>";
   if (all.length > 8) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar" value="' + esc(ST.q || "") + '">';
   var q = normKey(ST.q || "");
-  var f = function (l) { return q ? l.filter(function (c) { return normKey(c.name + " " + c.city).indexOf(q) >= 0; }) : l; };
+  var f = function (l) { return q ? l.filter(function (c) { return qHit(c, q); }) : l; };
   fin = f(fin); go = f(go);
   var row = function (c) {
     var st = c.funnel === "concluido" ? "Funil enviado" : c.funnel === "parado" ? "Funil parado" : c.funnel === "atrasado" ? "Funil atrasado · mandar pelo painel" : c.funnel === "erro" ? "Funil deu erro · reenviar pelo painel" : c.funnel ? "Funil em andamento" : "Sem funil";
@@ -1191,11 +1201,11 @@ function sbLista() {
   var el = $("#sbList"); if (!el || !SB.sites) return;
   var c = $("#sbCount"); if (c) c.textContent = SB.sites.length ? SB.sites.length + (SB.sites.length === 1 ? " site" : " sites") : "";
   var bz = $("#sbBusca");
-  if (bz && SB.sites.length > 5 && !$("#sbQ")) { bz.innerHTML = '<div class="sb-q"><input id="sbQ" class="sb-in" type="search" placeholder="Buscar site" autocomplete="off"></div>'; $("#sbQ").oninput = function () { SB.q = this.value; sbLista(); }; }
-  if (bz && SB.sites.length <= 5) bz.innerHTML = "";
+  if (bz && SB.sites.length > 2 && !$("#sbQ")) { bz.innerHTML = '<div class="sb-q"><input id="sbQ" class="sb-in" type="search" placeholder="Buscar por nome ou telefone" autocomplete="off"></div>'; $("#sbQ").oninput = function () { SB.q = this.value; sbLista(); }; }
+  if (bz && SB.sites.length <= 2) bz.innerHTML = "";
   if (!SB.sites.length) { el.innerHTML = '<div class="empty"><p>Nenhum site publicado ainda. O primeiro que você enviar aparece aqui.</p></div>'; return; }
-  var q = sbSlug(SB.q), lst = SB.sites.filter(function (s) { return !q || s.nome.indexOf(q) >= 0; });
-  if (!lst.length) { el.innerHTML = '<div class="empty"><p>Nenhum site com esse nome.</p></div>'; return; }
+  var q = sbSlug(SB.q), qd = String(SB.q || "").replace(/\D/g, ""), lst = SB.sites.filter(function (s) { if (!q || s.nome.indexOf(q) >= 0) return true; if (qd.length < 3) return false; var l = sbLead(s.nome); return !!(l && [l.wa, l.phone].some(function (v) { return String(v || "").replace(/\D/g, "").indexOf(qd) >= 0; })); });
+  if (!lst.length) { el.innerHTML = '<div class="empty"><p>Nenhum site com esse nome ou telefone.</p></div>'; return; }
   lst = lst.slice().sort(function (x, y) { return (Date.parse(y.quando) || 0) - (Date.parse(x.quando) || 0); });
   var ultDia = null;
   el.innerHTML = lst.map(function (s) {
@@ -1204,7 +1214,7 @@ function sbLista() {
     var nn = esc(s.nome), ab = SB.open === s.nome, on = s.ativo !== false, url = "https://" + s.pages;
     var extra = (s.dominios || []).filter(function (d) { return !/\.pages\.dev$/.test(d); });
     var h = cab + '<div class="sb-row' + (on ? "" : " off") + (ab ? " ab" : "") + '"><div class="sb-top">' +
-      '<button class="sb-rt" data-sb="abrir" data-n="' + nn + '" aria-expanded="' + ab + '"><span class="sb-av">' + esc(s.nome.charAt(0).toUpperCase()) + '</span><span class="sb-tx"><b>' + nn + '</b><small>' + esc(s.pages) + (extra.length ? " · " + esc(extra.join(", ")) : "") + '</small>' +
+      '<button class="sb-rt" data-sb="abrir" data-n="' + nn + '" aria-expanded="' + ab + '"><span class="sb-av">' + esc(s.nome.charAt(0).toUpperCase()) + '</span><span class="sb-tx"><b>' + nn + '</b>' + (function () { var l = sbLead(s.nome), ph = l && (l.wa || l.phone); return ph ? '<small class="sb-ph">' + esc(fmtPhone(ph)) + '</small>' : ''; })() + '<small>' + esc(s.pages) + (extra.length ? " · " + esc(extra.join(", ")) : "") + '</small>' +
       '<em class="sb-st">' + (on ? "No ar" : "Fora do ar") + (dia.hr ? " · enviado às " + dia.hr : "") + "</em></span></button>" +
       '<button class="sb-sw' + (on ? " on" : "") + '" data-sb="ar" data-n="' + nn + '" data-on="' + (on ? 1 : 0) + '" role="switch" aria-checked="' + on + '" aria-label="' + (on ? "Tirar do ar" : "Colocar no ar") + '"><i></i></button></div>';
     if (ab) {
@@ -1380,7 +1390,7 @@ function vLost(o) {
   var h = hojeBar(all0.length, all0.filter(function (c) { return isToday(tL(c)); }).length) + '<div class="day">Não quis: <b>' + all.filter(function (c) { return !c.wa_invalid; }).length + "</b> · Sem WhatsApp: <b>" + all.filter(function (c) { return c.wa_invalid; }).length + "</b></div>";
   if (all.length > 8) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar" value="' + esc(ST.q || "") + '">';
   var q = normKey(ST.q || "");
-  if (q) all = all.filter(function (c) { return normKey(c.name + " " + c.city).indexOf(q) >= 0; });
+  if (q) all = all.filter(function (c) { return qHit(c, q); });
   var no = all.filter(function (c) { return !c.wa_invalid; }), inv = all.filter(function (c) { return c.wa_invalid; });
   var row = function (c) {
     var l2 = c.wa_invalid ? '<span class="r">Número sem WhatsApp</span>' : "<span>" + (c.replied ? "Respondeu · " : "") + "arquivada " + esc(ago(c.updated)) + (city(c) ? " · " + esc(city(c)) : "") + "</span>";
@@ -1401,7 +1411,7 @@ function vP30(o) {
   var h = hojeBar(all0.length, all0.filter(function (c) { return isToday(tP3(c)); }).length) + '<div class="day">Responderam à mensagem do funil · conversar e fechar<br>Total: <b>' + all.length + "</b></div>";
   if (all.length > 8) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar" value="' + esc(ST.q || "") + '">';
   var q = normKey(ST.q || "");
-  if (q) all = all.filter(function (c) { return normKey(c.name + " " + c.city).indexOf(q) >= 0; });
+  if (q) all = all.filter(function (c) { return qHit(c, q); });
   return h + '<div class="list">' + sec("Responderam o funil · " + all.length) + all.map(function (c) {
     return chatRow(c, '<span class="g">Respondeu o funil ' + ago(c.replied2) + (city(c) ? " · " + esc(city(c)) : "") + "</span>", hhmm(c.replied2), "g", "!");
   }).join("") + "</div>";
