@@ -399,8 +399,10 @@ function qHit(c, q) {
   return [c.wa, c.phone].some(function (v) { var d = String(v || "").replace(/\D/g, ""); return d && d.indexOf(q) >= 0; });
 }
 function sbLead(nome) {
-  var r = null; (ST.companies || []).some(function (c) { var sl = sbSlug(c.name); if (sl && (sl === nome || (sl.length > 5 && (nome.indexOf(sl) === 0 || sl.indexOf(nome) === 0)))) { r = c; return true; } return false; });
-  return r;
+  var k = normKey(nome).replace(/(demonstracao|demo)$/, ""), best = null, bl = 1e9;
+  if (k.length < 4) return null;
+  (ST.companies || []).forEach(function (c) { var ck = normKey(c.name); if (ck.indexOf(k) === 0 && ck.length < bl) { best = c; bl = ck.length; } });
+  return best;
 }
 function normKey(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, ""); }
 var HEAD = {
