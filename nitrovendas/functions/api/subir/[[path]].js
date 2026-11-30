@@ -132,7 +132,7 @@ export async function onRequest({ request, env, params }) {
         for (const x of d.result || []) {
           if (x.source && x.source.type === "github") continue; // os do GitHub ficam de fora
           const cd = x.canonical_deployment || x.latest_deployment, msg = (cd && cd.deployment_trigger && cd.deployment_trigger.metadata && cd.deployment_trigger.metadata.commit_message) || "";
-          out.push({ nome: x.name, ativo: msg !== OFF, pages: x.subdomain, dominios: x.domains || [], quando: (x.latest_deployment && x.latest_deployment.created_on) || x.created_on });
+          out.push({ nome: x.name, ativo: msg !== OFF, pages: x.subdomain, dominios: x.domains || [], quando: (x.latest_deployment && x.latest_deployment.created_on) || x.created_on, criado: x.created_on });
         }
         const ri = d.result_info || {};
         if (!ri.total_pages || p >= ri.total_pages) break;

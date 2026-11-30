@@ -1210,11 +1210,11 @@ function sbLista() {
   if (!SB.sites.length) { el.innerHTML = '<div class="empty"><p>Nenhum site publicado ainda. O primeiro que você enviar aparece aqui.</p></div>'; return; }
   var q = sbSlug(SB.q), qd = String(SB.q || "").replace(/\D/g, ""), lst = SB.sites.filter(function (s) { if (!q || s.nome.indexOf(q) >= 0) return true; if (qd.length < 3) return false; var l = sbLead(s.nome); return !!(l && [l.wa, l.phone].some(function (v) { return String(v || "").replace(/\D/g, "").indexOf(qd) >= 0; })); });
   if (!lst.length) { el.innerHTML = '<div class="empty"><p>Nenhum site com esse nome ou telefone.</p></div>'; return; }
-  lst = lst.slice().sort(function (x, y) { return (Date.parse(y.quando) || 0) - (Date.parse(x.quando) || 0); });
+  lst = lst.slice().sort(function (x, y) { return (Date.parse(y.criado || y.quando) || 0) - (Date.parse(x.criado || x.quando) || 0); });
   var ultDia = null;
   el.innerHTML = lst.map(function (s) {
-    var dia = sbDia(s.quando), cab = "";
-    if (dia.k !== ultDia) { ultDia = dia.k; var qt = lst.filter(function (z) { return sbDia(z.quando).k === dia.k; }).length; cab = '<div class="sb-day">' + esc(dia.t) + ' <b>' + qt + '</b></div>'; }
+    var dia = sbDia(s.criado || s.quando), cab = "";
+    if (dia.k !== ultDia) { ultDia = dia.k; var qt = lst.filter(function (z) { return sbDia(z.criado || z.quando).k === dia.k; }).length; cab = '<div class="sb-day">' + esc(dia.t) + ' <b>' + qt + '</b></div>'; }
     var nn = esc(s.nome), ab = SB.open === s.nome, on = s.ativo !== false, url = "https://" + s.pages;
     var extra = (s.dominios || []).filter(function (d) { return !/\.pages\.dev$/.test(d); });
     var h = cab + '<div class="sb-row' + (on ? "" : " off") + (ab ? " ab" : "") + '"><div class="sb-top">' +
