@@ -806,7 +806,7 @@ function render() {
   $$("#nav button").forEach(function (b) {
     b.classList.toggle("on", b.dataset.tab === ST.tab);
     var s = $(".bd", b); if (!s) return;
-    var v = bd[b.dataset.tab]; s.hidden = !v; s.textContent = v > 99 ? "99+" : v;
+    var v = bd[b.dataset.tab]; s.hidden = !v; s.textContent = v;
   });
   var v = $("#view");
   if (ST.tab === "subir") { if (v.dataset.t !== "subir") { v.dataset.t = "subir"; v.innerHTML = vSubir(); sbInit(); } return; }
