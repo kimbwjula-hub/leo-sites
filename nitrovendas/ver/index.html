@@ -17,7 +17,7 @@ html,body{height:100%;background:var(--bg);color:var(--tx);font-family:Inter,sys
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 h1,h2,h3{font-family:var(--disp);letter-spacing:-.02em}
 .glow{position:fixed;inset:0;pointer-events:none;background:radial-gradient(900px 520px at 85% -10%,rgba(225,6,19,.18),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(225,6,19,.10),transparent 60%)}
-.top{position:fixed;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:12px;padding:0 22px;z-index:5}
+.top{position:fixed;left:0;right:0;top:0;height:56px;display:flex;align-items:center;gap:12px;padding:0 22px;z-index:5}
 .top .lg{width:34px;height:34px;border-radius:50%}
 .top .who{display:flex;flex-direction:column;min-width:0}
 .top .who b{font:700 14.5px var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -26,11 +26,11 @@ h1,h2,h3{font-family:var(--disp);letter-spacing:-.02em}
 .ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--bg2);border:1px solid var(--line)}
 .ib svg{width:18px;height:18px}.ib:hover{border-color:#3a404c}
 .ib[hidden]{display:none}
-.stage{position:fixed;inset:64px 0 88px;overflow:hidden;overflow:clip}
+.stage{position:fixed;inset:56px 0 76px;overflow:hidden;overflow:clip}
 .track{display:flex;height:100%;transition:transform .55s cubic-bezier(.65,0,.2,1)}
 .slide{flex:0 0 100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 24px 8px;position:relative;overflow:hidden}
-.bot{position:fixed;left:0;right:0;bottom:0;height:88px;display:flex;align-items:center;justify-content:center;gap:16px;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
-.nb{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);border:1px solid var(--line)}
+.bot{position:fixed;left:0;right:0;bottom:0;height:76px;display:flex;align-items:center;justify-content:center;gap:16px;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.nb{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);border:1px solid var(--line)}
 .nb svg{width:22px;height:22px}.nb:disabled{opacity:.25;cursor:default}
 .nb.next{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 10px 30px -10px rgba(225,6,19,.8)}
 .dots{display:flex;gap:4px;align-items:center}
@@ -76,8 +76,11 @@ h1,h2,h3{font-family:var(--disp);letter-spacing:-.02em}
 .pcs.big{justify-content:flex-start;overflow-y:auto}
 .phone{position:relative;border-radius:54px;padding:13px;background:#191B21;box-shadow:0 50px 100px -40px rgba(0,0,0,.9),inset 0 0 0 2px #2C3038,0 0 0 1px rgba(255,255,255,.06)}
 .phone .view{border-radius:42px}
+.slide.cels{padding:10px 24px 6px}
+.slide.cels .lbl{display:none}
+.phone .view iframe{transform:none!important}
 .phone .notch{position:absolute;top:22px;left:50%;width:98px;height:27px;margin-left:-49px;border-radius:20px;background:#000;z-index:2}
-.celwrap{display:flex;align-items:center;gap:56px}
+.celwrap{display:flex;align-items:center;gap:64px}
 .side{max-width:300px}
 .side h3{font-size:30px;line-height:1.05;font-weight:800;margin:14px 0 12px}
 .side p{color:var(--mut);font-size:15.5px;line-height:1.55}
@@ -149,7 +152,21 @@ body.max .browser .view{border-radius:0}
 .exitmax:hover{opacity:1}
 .exitmax kbd{font:600 11px Inter;background:rgba(255,255,255,.14);padding:2px 6px;border-radius:5px}
 .exitmax[hidden]{display:none}
+.fech{width:min(980px,100%);text-align:center;display:flex;flex-direction:column;align-items:center}
+.flogo{width:76px;height:76px;border-radius:50%;box-shadow:0 0 0 6px rgba(225,6,19,.15)}
+.fech h2{font-size:clamp(32px,4.6vw,60px);line-height:1.04;font-weight:900;margin:22px 0 10px;max-width:880px}
+.fech h2 em{font-style:normal;color:var(--red)}
+.fech .sub{color:var(--mut);font-size:18px}
+.resumo{display:flex;width:100%;margin-top:34px;background:var(--bg2);border:1px solid var(--line);border-radius:22px;overflow:hidden;text-align:left}
+.resumo>div{flex:1;padding:22px 24px;border-left:1px solid var(--line)}
+.resumo>div:first-child{border-left:0}
+.resumo small{display:block;color:var(--mut);font-size:13px;margin-bottom:6px}
+.resumo b{display:block;font:800 22px/1.15 var(--disp)}
+.resumo span{display:block;color:#B7BCC6;font-size:14px;margin-top:4px}
+.fech .pix{margin-top:18px}
+.fnote{margin-top:22px;color:var(--mut);font-size:15px}
 @media (max-width:860px){
+  .resumo{flex-direction:column}.resumo>div{border-left:0;border-top:1px solid var(--line)}.resumo>div:first-child{border-top:0}
   .about{grid-template-columns:1fr;gap:34px;justify-items:center;text-align:center}
   .ring{width:170px;height:170px}
   .about p{margin:0 auto}.stats{justify-content:center}.stat{min-width:0;padding:14px 18px}.stat b{font-size:32px}
@@ -226,6 +243,7 @@ body.max .browser .view{border-radius:0}
     slides = [{ k: "sobre", t: "Agência Nitro" }, { k: "pc", t: "Computador" }, { k: "cel", t: "Celular" }, { k: "inc", t: "Incluso" }];
     if (pr) slides.push({ k: "valor", t: "Investimento" });
     slides.push({ k: "fim", t: "Como funciona" });
+    slides.push({ k: "fech", t: "Fechamento" });
     slides.forEach(function (s, i) { s.s = String(i + 1); });
     var cond = A.cond || "à vista no Pix", cond2 = A.cond2 || "";
     $("#track").innerHTML = slides.map(function (s) {
@@ -236,7 +254,7 @@ body.max .browser .view{border-radius:0}
         '<p class="rv d3">Criamos sites profissionais para empresas locais serem encontradas, passarem confiança e receberem mais clientes no WhatsApp.</p>' +
         '<div class="stats"><div class="stat rv d4"><b><span>+</span>' + esc(anos) + '</b><small>anos de mercado</small></div><div class="stat rv d5"><b><span>+</span>' + esc(sites) + '</b><small>sites entregues</small></div></div>' +
         '<p class="for rv d6">Apresentação preparada para <b>' + esc(nome) + '</b></p></div></div></section>';
-      if (s.k === "pc") return '<section class="slide pcs" id="pcS"><span class="lbl"><i></i>VERSÃO COMPUTADOR</span><div class="browser" id="pcB"><div class="bbar"><i></i><i></i><i></i><span>' + I.lock + esc(host(A.url)) + '</span><button class="mx" id="mx" title="Preencher a tela toda">' + I.mx + 'Tela inteira</button></div><div class="view" id="pcV"><iframe id="pcF" title="Site no computador"></iframe><div class="shield" id="shield"></div></div><button class="rz" id="rz" aria-label="Arraste para aumentar ou diminuir"><i></i></button></div><span class="rzh">Arraste a alça do lado para aumentar · dois cliques volta ao normal</span></section>';
+      if (s.k === "pc") return '<section class="slide pcs" id="pcS"><span class="lbl"><i></i>VERSÃO COMPUTADOR</span><div class="browser" id="pcB"><div class="bbar"><i></i><i></i><i></i><span>' + I.lock + esc(host(A.url)) + '</span><button class="mx" id="mx" title="Preencher a tela toda">' + I.mx + 'Tela inteira</button></div><div class="view" id="pcV"><iframe id="pcF" title="Site no computador"></iframe><div class="shield" id="shield"></div></div><button class="rz" id="rz" aria-label="Arraste para aumentar ou diminuir"><i></i></button></div></section>';
       if (s.k === "cel") return '<section class="slide cels"><span class="lbl"><i></i>VERSÃO CELULAR</span><div class="celwrap"><div class="phone" id="phB"><span class="notch"></span><div class="view" id="phV"><iframe id="phF" title="Site no celular"></iframe></div></div>' +
         '<div class="side"><span class="kick rv"><i></i>No celular</span><h3 class="rv d1">É assim que o cliente vai ver.</h3><p class="rv d2">A maioria das pessoas pesquisa pelo celular. O site abre rápido e leva direto para o seu WhatsApp.</p><ul><li class="rv d3"><span>' + I.ck + '</span>Abre rápido</li><li class="rv d4"><span>' + I.ck + '</span>Botão do WhatsApp sempre à mão</li><li class="rv d5"><span>' + I.ck + '</span>Fácil de ler e de navegar</li></ul></div></div></section>';
       if (s.k === "inc") return '<section class="slide"><div class="inc"><span class="kick rv"><i></i>Sem custo extra</span><h2 class="rv d1">Tudo isso já está <em>incluso</em>.</h2><p class="sub rv d2">Você não precisa se preocupar com nada técnico.</p>' +
@@ -257,15 +275,25 @@ body.max .browser .view{border-radius:0}
           '<li><span>' + I.ck + '</span>Suporte Nitro</li>' +
           '<li><span>' + I.ck + '</span>Publicação feita por nós</li>' +
         '</ul></div></div></section>';
+      if (s.k === "fech") return '<section class="slide"><div class="fech">' +
+        '<img class="flogo rv" src="nitro.png" alt="Agência Nitro">' +
+        '<h2 class="rv d1">Vamos colocar o site da <em>' + esc(nome) + '</em> no ar?</h2>' +
+        '<p class="sub rv d2">Confirmando agora, a gente já começa a publicação.</p>' +
+        '<div class="resumo rv d3">' +
+          '<div><small>Projeto</small><b>Site da ' + esc(nome) + '</b></div>' +
+          (pr ? '<div><small>Investimento</small><b>R$ ' + pr.i + (pr.c !== "00" ? "," + pr.c : "") + '</b><span>' + esc(cond) + '</span></div>' : "") +
+          '<div><small>Incluso</small><b>Hospedagem e domínio</b><span>12 meses + Suporte Nitro</span></div>' +
+        '</div>' +
+        (C.pix ? '<div class="pix rv d4"><div><small>Chave Pix' + (C.pixNome ? " · " + esc(C.pixNome) : "") + '</small><b id="pixK">' + esc(C.pix) + '</b></div><button id="pixC">Copiar</button></div>' : "") +
+        '<p class="fnote rv d5">Assim que o Pix for confirmado, publicamos o seu site.</p>' +
+        '</div></section>';
       return '<section class="slide"><div class="close"><span class="kick rv"><i></i>Próximo passo</span><h2 class="rv d1">Seu site no ar em <em>4 passos</em>.</h2><p class="sub rv d2">Simples assim. A gente cuida de tudo.</p>' +
         '<div class="steps">' +
           '<div class="step rv d2"><div class="ic">' + I.pix + '</div><span class="n">1</span><h3>Você envia o Pix</h3><p>Pagamento rápido e seguro, direto pelo celular.</p></div>' +
           '<div class="step rv d3"><div class="ic">' + I.up + '</div><span class="n">2</span><h3>Publicamos o site</h3><p>Colocamos tudo no ar com o seu endereço.</p></div>' +
           '<div class="step rv d4"><div class="ic">' + I.live + '</div><span class="n">3</span><h3>Seu site está no ar</h3><p>Pronto para receber clientes no WhatsApp.</p></div>' +
           '<div class="step last rv d5"><div class="ic">' + I.sup + '</div><span class="n">4</span><h3>Suporte Nitro</h3><p>A gente continua do seu lado sempre que precisar.</p></div>' +
-        '</div><div class="cta rv d6">' +
-          (C.pix ? '<div class="pix"><div><small>Chave Pix' + (C.pixNome ? " · " + esc(C.pixNome) : "") + '</small><b id="pixK">' + esc(C.pix) + '</b></div><button id="pixC">Copiar</button></div>' : "") +
-          '<a class="go" href="https://wa.me/' + wa + '?text=' + encodeURIComponent("Quero colocar o site da " + nome + " no ar!") + '" target="_blank" rel="noopener">' + I.wa + 'Quero meu site no ar</a>' +
+        '</div>' +
         '</div></div></section>';
     }).join("");
     $("#dots").innerHTML = slides.map(function (s, i) { return '<button data-go="' + i + '" data-s="' + s.s + '"><span>' + esc(s.t) + "</span></button>"; }).join("");
@@ -296,8 +324,12 @@ body.max .browser .view{border-radius:0}
     if (MAX) { var vw = window.innerWidth, vh = window.innerHeight, s0 = vw / pcW, v0 = $("#pcV"), f0 = $("#pcF"); if (v0 && f0) { v0.style.width = vw + "px"; v0.style.height = vh + "px"; f0.style.width = pcW + "px"; f0.style.height = Math.ceil(vh / s0) + "px"; f0.style.transform = "scale(" + s0 + ")"; } }
     else if (UW) { var W = Math.max(320, Math.min(UW, w - 16)), sc = W / pcW, v = $("#pcV"), f = $("#pcF"); if (v && f) { v.style.width = Math.round(W) + "px"; v.style.height = Math.round(pcH * sc) + "px"; f.style.width = pcW + "px"; f.style.height = pcH + "px"; f.style.transform = "scale(" + sc + ")"; } if (S) S.classList.toggle("big", pcH * sc + 38 > h - 60); }
     else { fit("#pcV", "#pcF", pcW, pcH, w - 60, h - 60, 38); if (S) S.classList.remove("big"); }
-    var side = w > 860 ? 360 : 0;
-    fit("#phV", "#phF", 390, 844, w - 40 - side, h - 50, 26);
+    var pv = $("#phV"), pf = $("#phF");
+    if (pv && pf) {
+      var PH = Math.max(520, Math.min(940, h - 20 - 26)), PW = w > 860 ? Math.min(430, Math.round(PH * 0.47)) : Math.min(410, w - 40 - 26);
+      PW = Math.max(340, PW);
+      pv.style.width = PW + "px"; pv.style.height = PH + "px"; pf.style.width = PW + "px"; pf.style.height = PH + "px"; pf.style.transform = "none";
+    }
   }
   function loadFrames() { var a = $("#pcF"), b = $("#phF"); if (a && !a.src) a.src = A.url; if (b && !b.src) b.src = A.url; }
   function setMax(on) {
