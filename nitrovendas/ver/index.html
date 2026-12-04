@@ -87,6 +87,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ck{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;flex:none}
 .ck svg{width:16px;height:16px}
 @media (max-width:760px){.inc ul{grid-template-columns:1fr}.inc li{font-size:15.5px;padding:13px 14px}.rz{display:none}.rzh{display:none}}
+.bbar .mx{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:7px;background:#2A313C;color:#C9D1DC;font-size:12px;font-weight:600;white-space:nowrap}
+.bbar .mx svg{width:13px;height:13px}
+.bbar .mx:hover{background:#364050;color:#fff}
+.bbar span{margin-right:12px}
+body.max .top,body.max .bot,body.max .brand,body.max .lbl,body.max .rz,body.max .rzh,body.max .bbar{display:none!important}
+body.max .stage{inset:0}
+body.max .pcs{padding:0;justify-content:flex-start;overflow:hidden}
+body.max .browser{border-radius:0;box-shadow:none}
+body.max .browser .view{border-radius:0}
+.exitmax{position:fixed;right:16px;bottom:16px;z-index:20;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:999px;background:rgba(11,14,19,.82);color:#fff;font-size:13px;font-weight:600;backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:.55;transition:opacity .2s}
+.exitmax:hover{opacity:1}
+.exitmax kbd{font:600 11px Inter;background:rgba(255,255,255,.14);padding:2px 6px;border-radius:5px}
+.exitmax[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.track{transition:none}.inc li{opacity:1;transform:none;transition:none}}
 </style>
 </head>
@@ -96,7 +109,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <div class="who"><b id="tNome"></b><small id="tPasso"></small></div>
   <span class="sp"></span>
   <button class="ib" id="fs" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="ib" id="close" title="Fechar apresentação" aria-label="Fechar apresentação" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
+<button class="exitmax" id="exitmax" hidden>Sair da tela inteira <kbd>Esc</kbd></button>
 <div class="stage" id="stage" hidden><div class="track" id="track"></div></div>
 <div class="bot" id="bot" hidden>
   <button class="nb" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -114,8 +129,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   function fail(t) { $("#msg").textContent = t; }
   if (!/^[a-z0-9]{4,40}$/.test(id)) { fail("Link de apresentação inválido."); return; }
   var CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var MX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   var LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  var A, slides = [], cur = 0, frames = [], UW = 0;
+  var A, slides = [], cur = 0, frames = [], UW = 0, MAX = false;
   try { UW = +localStorage.getItem("ver_uw") || 0; } catch (e) {}
   api("main").then(function (m) {
     A = m && m.apres && m.apres[id];
@@ -128,12 +144,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     document.title = (A.nome ? A.nome + " · " : "") + "Apresentação do site";
     $("#tNome").textContent = A.nome || host(A.url);
     slides = [{ k: "capa", t: "Capa", s: "1" }, { k: "pc", t: "Computador", s: "2" }, { k: "cel", t: "Celular", s: "3" }];
-    if (A.inc && A.inc.on && A.inc.l && A.inc.l.length) slides.push({ k: "inc", t: "Inclui", s: "4" });
+    (A.pre || []).forEach(function (m, i) { slides.push({ k: "img", m: m, t: (A.pre.length > 1 ? "Apresentação " + (i + 1) : "Apresentação"), s: String(slides.length + 1) }); });
+    if (A.inc && A.inc.on && A.inc.l && A.inc.l.length) slides.push({ k: "inc", t: "Inclui", s: String(slides.length + 1) });
     (A.imgs || []).forEach(function (m, i) { slides.push({ k: "img", m: m, t: (A.imgs.length > 1 ? "Valor " + (i + 1) : "Valor"), s: String(slides.length + 1) }); });
     var tr = $("#track");
     tr.innerHTML = slides.map(function (s, i) {
       if (s.k === "capa") return '<section class="slide"><div class="cover"><span class="tag"><i></i>Apresentação do site</span><h1>' + esc(A.titulo || ("Site da " + (A.nome || host(A.url)))) + '</h1><p>Veja como o site fica no computador e no celular, do jeito que o cliente vai ver.</p><a class="url" href="' + esc(A.url) + '" target="_blank" rel="noopener">' + esc(host(A.url)) + '</a><br><button class="go" data-go="1">Começar<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div></section>';
-      if (s.k === "pc") return '<section class="slide pcs" id="pcS"><span class="lbl"><i></i>VERSÃO COMPUTADOR</span><div class="browser" id="pcB"><div class="bbar"><i></i><i></i><i></i><span>' + LOCK + esc(host(A.url)) + '</span></div><div class="view" id="pcV"><iframe id="pcF" title="Site no computador" loading="lazy"></iframe><div class="shield" id="shield"></div></div><button class="rz" id="rz" aria-label="Arraste para aumentar ou diminuir" title="Arraste para aumentar ou diminuir"><i></i></button></div><span class="rzh">Arraste a alça do lado para aumentar · dois cliques volta ao tamanho normal</span></section>';
+      if (s.k === "pc") return '<section class="slide pcs" id="pcS"><span class="lbl"><i></i>VERSÃO COMPUTADOR</span><div class="browser" id="pcB"><div class="bbar"><i></i><i></i><i></i><span>' + LOCK + esc(host(A.url)) + '</span><button class="mx" id="mx" title="Preencher a tela toda">' + MX + 'Tela inteira</button></div><div class="view" id="pcV"><iframe id="pcF" title="Site no computador" loading="lazy"></iframe><div class="shield" id="shield"></div></div><button class="rz" id="rz" aria-label="Arraste para aumentar ou diminuir" title="Arraste para aumentar ou diminuir"><i></i></button></div><span class="rzh">Arraste a alça do lado para aumentar · dois cliques volta ao tamanho normal</span></section>';
       if (s.k === "cel") return '<section class="slide"><span class="lbl"><i></i>VERSÃO CELULAR</span><div class="phone" id="phB"><span class="notch"></span><div class="view" id="phV"><iframe id="phF" title="Site no celular" loading="lazy"></iframe></div></div></section>';
       if (s.k === "inc") return '<section class="slide"><div class="inc"><span class="tag"><i></i>' + esc(A.nome || host(A.url)) + '</span><h2>' + esc(A.inc.t || "O que você recebe") + '</h2><ul>' + A.inc.l.map(function (x, k) { return '<li style="--d:' + (k * 70) + 'ms"><span class="ck">' + CK + '</span>' + esc(x) + '</li>'; }).join('') + '</ul></div></section>';
       return '<section class="slide"><span class="lbl"><i></i>' + esc(s.t.toUpperCase()) + '</span><img class="pic" data-m="' + esc(s.m) + '" alt="' + esc(s.t) + '"></section>';
@@ -165,7 +182,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   function layout() {
     var st = $("#stage"), w = st.clientWidth, h = st.clientHeight;
     var pcW = w < 760 ? 1280 : 1440, pcH = w < 760 ? 800 : 900;
-    if (UW) { var W = Math.max(320, Math.min(UW, w - 16)), sc = W / pcW, v = $("#pcV"), f = $("#pcF"); if (v && f) { v.style.width = Math.round(W) + "px"; v.style.height = Math.round(pcH * sc) + "px"; f.style.width = pcW + "px"; f.style.height = pcH + "px"; f.style.transform = "scale(" + sc + ")"; } var S = $("#pcS"); if (S) S.classList.toggle("big", pcH * sc + 38 > h - 50); }
+    if (MAX) { var vw = window.innerWidth, vh = window.innerHeight, sc0 = vw / pcW, v0 = $("#pcV"), f0 = $("#pcF"); if (v0 && f0) { v0.style.width = vw + "px"; v0.style.height = vh + "px"; f0.style.width = pcW + "px"; f0.style.height = Math.ceil(vh / sc0) + "px"; f0.style.transform = "scale(" + sc0 + ")"; } }
+    else if (UW) { var W = Math.max(320, Math.min(UW, w - 16)), sc = W / pcW, v = $("#pcV"), f = $("#pcF"); if (v && f) { v.style.width = Math.round(W) + "px"; v.style.height = Math.round(pcH * sc) + "px"; f.style.width = pcW + "px"; f.style.height = pcH + "px"; f.style.transform = "scale(" + sc + ")"; } var S = $("#pcS"); if (S) S.classList.toggle("big", pcH * sc + 38 > h - 50); }
     else { fit("#pcB", "#pcV", "#pcF", pcW, pcH, w - 40, h - 50, 38); var S2 = $("#pcS"); if (S2) S2.classList.remove("big"); }
     fit("#phB", "#phV", "#phF", 390, 844, w - 40, h - 50, 26);
   }
@@ -175,6 +193,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     if (b && !b.src) b.src = A.url;
   }
   function go(i) {
+    if (MAX && slides[Math.max(0, Math.min(slides.length - 1, i))] && slides[Math.max(0, Math.min(slides.length - 1, i))].k !== "pc") setMax(false);
     cur = Math.max(0, Math.min(slides.length - 1, i));
     $("#track").style.transform = "translateX(" + (-100 * cur) + "%)";
     document.querySelectorAll("#dots button").forEach(function (b, k) { b.classList.toggle("on", k === cur); });
@@ -194,6 +213,18 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   $("#stage").addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
   $("#stage").addEventListener("touchend", function (e) { if (sx == null) return; var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 60) go(cur + (dx < 0 ? 1 : -1)); sx = null; });
   window.addEventListener("resize", layout);
+  function setMax(on) {
+    MAX = !!on; document.body.classList.toggle("max", MAX); $("#exitmax").hidden = !MAX;
+    var d = document;
+    if (MAX && !d.fullscreenElement && d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(function () {});
+    if (!MAX && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(function () {});
+    layout();
+  }
+  document.addEventListener("click", function (e) { if (e.target.closest("#mx")) setMax(true); if (e.target.closest("#exitmax")) setMax(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && MAX) setMax(false); });
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && MAX) setMax(false); });
+  if (/[?&]p=1/.test(location.search)) { $("#close").hidden = false; }
+  $("#close").onclick = function () { window.close(); setTimeout(function () { location.href = "/"; }, 200); };
   $("#fs").onclick = function () { var d = document; if (!d.fullscreenElement) (d.documentElement.requestFullscreen || function () {}).call(d.documentElement); else d.exitFullscreen(); };
 })();
 </script>

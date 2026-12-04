@@ -890,7 +890,7 @@ function vApres() {
   if (!l.length) h += '<div class="empty"><p>Nenhuma apresentação ainda. Toque em Nova apresentação, escolha o site e adicione a imagem do valor.</p></div>';
   h += l.map(function (a) {
     return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url)) + '</b><small>' + esc(apHost(a.url)) + ' · ' + (a.imgs && a.imgs.length ? a.imgs.length + (a.imgs.length === 1 ? " imagem" : " imagens") : "sem imagem") + '</small></div>' +
-      '<div class="ap-b"><a class="btn pri" href="' + esc(apLink(a.id)) + '" target="_blank" rel="noopener">' + AP_IC.play + 'Apresentar</a>' +
+      '<div class="ap-b"><button class="btn pri" data-ap="abrir" data-id="' + esc(a.id) + '">' + AP_IC.play + 'Apresentar</button>' +
       '<button class="btn" data-ap="link" data-id="' + esc(a.id) + '">' + AP_IC.link + 'Link do cliente</button>' +
       '<button class="btn" data-ap="editar" data-id="' + esc(a.id) + '">Editar</button>' +
       '<button class="btn sb-del" data-ap="del" data-id="' + esc(a.id) + '">Excluir</button></div></div>';
@@ -964,22 +964,25 @@ async function apPublish(files, nome, msg) {
 }
 function apEditor(id) {
   var a = id ? (ST.settings.apres || {})[id] : null;
-  AP.ed = { id: id || apMid(), nome: a ? a.nome || "" : "", url: a ? a.url || "" : "", imgs: a && a.imgs ? a.imgs.slice() : [], prev: {}, busy: 0, files: null, zip: "" };
-  var inc = a && a.inc ? a.inc : { on: true, t: "O que você recebe", l: AP_INC };
+  AP.ed = { id: id || apMid(), nome: a ? a.nome || "" : "", url: a ? a.url || "" : "", imgs: a && a.imgs ? a.imgs.slice() : [], pre: a && a.pre ? a.pre.slice() : [], prev: {}, busy: 0, files: null, zip: "" };
+  var inc = a && a.inc ? a.inc : { on: false, t: "O que você recebe", l: AP_INC };
   sheet('<h3>' + (id ? "Editar apresentação" : "Nova apresentação") + '</h3>' +
     '<label class="ap-lb" for="apNome">Nome do cliente</label><input id="apNome" class="sb-in" placeholder="Ex.: Positano Móveis Planejados" value="' + esc(AP.ed.nome) + '">' +
     '<label class="ap-lb">Site (.zip)</label>' +
     '<label class="ap-zip" id="apZipL"><input type="file" id="apZip" accept=".zip,application/zip,application/x-zip-compressed" hidden><span class="ap-zi">' + SB_IC.zip + '</span><span class="ap-zt"><b id="apZipN">' + (AP.ed.url ? "Trocar o .zip do site" : "Escolher o .zip do site") + '</b><small id="apZipS">' + (AP.ed.url ? esc(apHost(AP.ed.url)) + " já está no ar" : "O site é publicado sozinho quando você salvar") + '</small></span></label>' +
     (sbSenha() ? "" : '<input id="apSenha" class="sb-in" type="password" autocomplete="current-password" placeholder="Senha da publicação de sites" style="margin-top:8px">') +
     '<details class="ap-det"' + (AP.ed.url && !id ? " open" : "") + '><summary>Ou usar um site que já está no ar</summary><input id="apUrl" class="sb-in" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://nome-do-site.pages.dev" value="' + esc(AP.ed.url) + '"></details>' +
-    '<label class="ap-lb"><input type="checkbox" id="apIncOn"' + (inc.on ? " checked" : "") + '> Slide antes do valor</label>' +
+    '<label class="ap-lb">Imagens antes do valor</label><p class="ap-or">Ex.: o que o cliente recebe. Aparecem depois do celular e antes do valor.</p><div class="ap-imgs" id="apPre"></div>' +
+    '<label class="btn ap-add"><input type="file" id="apPreFile" accept="image/*" multiple hidden>+ Adicionar imagem</label>' +
+    '<label class="ap-lb" style="font-weight:500"><input type="checkbox" id="apIncOn"' + (inc.on ? " checked" : "") + '> Usar também um slide de texto</label>' +
     '<div id="apIncBox"' + (inc.on ? "" : " hidden") + '><input id="apIncT" class="sb-in" placeholder="Título do slide" value="' + esc(inc.t) + '"><textarea id="apIncL" class="sb-in ap-ta" rows="6" placeholder="Um item por linha">' + esc((inc.l || []).join("\n")) + '</textarea><p class="ap-or">Um item por linha. Aparece antes da imagem do valor.</p></div>' +
     '<label class="ap-lb">Imagens do valor</label><div class="ap-imgs" id="apImgs"></div>' +
     '<label class="btn ap-add"><input type="file" id="apFile" accept="image/*" multiple hidden>+ Adicionar imagem</label>' +
     '<p class="sb-m" id="apMsg"></p><p class="sb-err" id="apErr"></p>' +
     '<button class="btn pri big" id="apSalvar" data-ap="salvar">Salvar apresentação</button>', function () {
       apImgs();
-      $("#apFile").onchange = function () { apAddFiles(this.files); this.value = ""; };
+      $("#apFile").onchange = function () { apAddFiles(this.files, "imgs"); this.value = ""; };
+      $("#apPreFile").onchange = function () { apAddFiles(this.files, "pre"); this.value = ""; };
       $("#apIncOn").onchange = function () { $("#apIncBox").hidden = !this.checked; };
       $("#apZip").onchange = async function () {
         var f = this.files[0]; this.value = ""; if (!f) return;
@@ -992,29 +995,34 @@ function apEditor(id) {
           if (!$("#apNome").value.trim()) $("#apNome").value = f.name.replace(/\.zip$/i, "").replace(/[-_]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
         } catch (e) { AP.ed.files = null; $("#apErr").textContent = e.message || String(e); }
       };
-      AP.ed.imgs.forEach(function (m) { apGetMedia(m).then(function (r) { if (r.d) { AP.ed.prev[m] = r.d; apImgs(); } }); });
+      AP.ed.imgs.concat(AP.ed.pre).forEach(function (m) { apGetMedia(m).then(function (r) { if (r.d) { AP.ed.prev[m] = r.d; apImgs(); } }); });
     });
 }
 function apImgs() {
-  var el = $("#apImgs"); if (!el || !AP.ed) return;
-  el.innerHTML = AP.ed.imgs.length ? AP.ed.imgs.map(function (m, i) {
-    return '<div class="ap-th">' + (AP.ed.prev[m] ? '<img src="' + AP.ed.prev[m] + '" alt="">' : "<span>…</span>") + '<small>Valor' + (AP.ed.imgs.length > 1 ? " " + (i + 1) : "") + '</small><button data-ap="rmimg" data-i="' + i + '" aria-label="Tirar imagem">×</button></div>';
-  }).join("") + (AP.ed.busy ? '<div class="ap-th"><span>Enviando…</span></div>' : "") : (AP.ed.busy ? '<div class="ap-th"><span>Enviando…</span></div>' : '<p class="ap-or">Nenhuma imagem. Adicione a imagem com o valor ou a proposta.</p>');
+  if (!AP.ed) return;
+  [["#apImgs", "imgs", "Valor", "Nenhuma imagem. Adicione a imagem com o valor ou a proposta."], ["#apPre", "pre", "Antes", "Nenhuma imagem."]].forEach(function (c) {
+    var el = $(c[0]); if (!el) return; var arr = AP.ed[c[1]], bz = AP.ed["busy_" + c[1]] || 0;
+    el.innerHTML = arr.map(function (m, i) {
+      return '<div class="ap-th">' + (AP.ed.prev[m] ? '<img src="' + AP.ed.prev[m] + '" alt="">' : "<span>…</span>") + '<small>' + c[2] + (arr.length > 1 ? " " + (i + 1) : "") + '</small><button data-ap="rmimg" data-l="' + c[1] + '" data-i="' + i + '" aria-label="Tirar imagem">×</button></div>';
+    }).join("") + (bz ? '<div class="ap-th"><span>Enviando…</span></div>' : "") + (!arr.length && !bz ? '<p class="ap-or">' + c[3] + "</p>" : "");
+  });
 }
-function apAddFiles(files) {
+function apAddFiles(files, lista) {
+  lista = lista || "imgs";
   Array.prototype.slice.call(files || []).forEach(function (f) {
     if (!/^image\//.test(f.type)) return;
-    AP.ed.busy++; apImgs();
-    var ed = AP.ed, m = apMid();
-    apShrink(f).then(function (d) { return apPutMedia(m, d).then(function () { ed.imgs.push(m); ed.prev[m] = d; }); })
+    var ed = AP.ed, m = apMid(), k = "busy_" + lista;
+    ed.busy++; ed[k] = (ed[k] || 0) + 1; apImgs();
+    apShrink(f).then(function (d) { return apPutMedia(m, d).then(function () { ed[lista].push(m); ed.prev[m] = d; }); })
       .catch(function () { toast("Não consegui enviar uma imagem. Tente de novo.", 3500); })
-      .then(function () { ed.busy--; if (AP.ed === ed) apImgs(); });
+      .then(function () { ed.busy--; ed[k]--; if (AP.ed === ed) apImgs(); });
   });
 }
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-ap]"); if (!b) return;
   var a = b.dataset.ap, id = b.dataset.id;
   if (a === "novo") { apEditor(null); return; }
+  if (a === "abrir") { window.open(location.origin + "/ver/?p=1#" + id, "_blank"); return; }
   if (a === "editar") { apEditor(id); return; }
   if (a === "link") { copyText(apLink(id)); toast("Link copiado. Mande para o cliente no WhatsApp.", 4000); return; }
   if (a === "del") {
@@ -1022,7 +1030,7 @@ document.addEventListener("click", function (e) {
     render(); toast("Apresentação excluída.", 5000, function () { var x = Object.assign({}, ST.settings.apres || {}); x[id] = old; saveSettings({ apres: x }); render(); });
     return;
   }
-  if (a === "rmimg") { AP.ed.imgs.splice(+b.dataset.i, 1); apImgs(); return; }
+  if (a === "rmimg") { AP.ed[b.dataset.l || "imgs"].splice(+b.dataset.i, 1); apImgs(); return; }
   if (a === "salvar") {
     var ed = AP.ed; if (!ed || ed.saving) return;
     var nome = $("#apNome").value.trim(), url = ($("#apUrl") ? $("#apUrl").value.trim() : "");
@@ -1041,7 +1049,7 @@ document.addEventListener("click", function (e) {
           url = await apPublish(ed.files, slug, function (t) { ms.textContent = t; });
         }
         var all2 = Object.assign({}, ST.settings.apres || {});
-        all2[ed.id] = { nome: nome, url: url, imgs: ed.imgs.slice(), inc: inc, t: Date.now() };
+        all2[ed.id] = { nome: nome, url: url, imgs: ed.imgs.slice(), pre: ed.pre.slice(), inc: inc, t: Date.now() };
         saveSettings({ apres: all2 }); AP.ed = null; closeSheet(); render();
         toast("Apresentação pronta. Toque em Apresentar para abrir os slides.", 4500);
       } catch (e) {
