@@ -889,7 +889,7 @@ function vApres() {
   var h = '<div class="ap"><div class="ap-hero"><div class="ap-ic">' + AP_IC.play + '</div><div><h3>Visualizador de site</h3><p>Monte a apresentação em slides: a Nitro, o site no computador e no celular, o que está incluso, o valor e como fechar. Passe para o lado na chamada ou mande o link para o cliente.</p></div><button class="btn pri big" data-ap="novo">Nova apresentação</button></div>';
   if (!l.length) h += '<div class="empty"><p>Nenhuma apresentação ainda. Toque em Nova apresentação, escolha o site e adicione a imagem do valor.</p></div>';
   h += l.map(function (a) {
-    return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url)) + '</b><small>' + esc(apHost(a.url)) + ' · ' + (a.valor ? "R$ " + esc(a.valor) : "sem valor") + '</small></div>' +
+    return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url)) + '</b><small>' + (a.pk ? "Site do zip" : esc(apHost(a.url))) + ' · ' + (a.valor ? "R$ " + esc(a.valor) : "sem valor") + '</small></div>' +
       '<div class="ap-b"><button class="btn pri" data-ap="abrir" data-id="' + esc(a.id) + '">' + AP_IC.play + 'Apresentar</button>' +
       '<button class="btn" data-ap="link" data-id="' + esc(a.id) + '">' + AP_IC.link + 'Link do cliente</button>' +
       '<button class="btn" data-ap="editar" data-id="' + esc(a.id) + '">Editar</button>' +
@@ -905,6 +905,31 @@ function apMid() { return "ap" + Date.now().toString(36) + Math.random().toStrin
 function apPutMedia(id, dataUrl) {
   return fetch("/api/media/" + id, { method: "PUT", headers: { "x-key": window.NITRO_KEY || "publico0000000000000000000000000", "content-type": "application/json" }, body: JSON.stringify({ d: dataUrl }) })
     .then(function (r) { if (!r.ok) throw new Error("upload"); });
+}
+async function apPack(files, onMsg) {
+  var obj = {}, imgs = /\.(jpe?g|png|webp)$/i;
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i], ext = sbExt(f.path), tp = SB_TIPOS[ext] || "application/octet-stream";
+    if (imgs.test(f.path) && f.data.length > 450000) {
+      try {
+        var bm = await createImageBitmap(new Blob([f.data], { type: tp })), sc = Math.min(1, 1800 / Math.max(bm.width, bm.height)), cv = document.createElement("canvas");
+        cv.width = Math.round(bm.width * sc); cv.height = Math.round(bm.height * sc); cv.getContext("2d").drawImage(bm, 0, 0, cv.width, cv.height);
+        obj[f.path] = cv.toDataURL(/png$/i.test(ext) ? "image/webp" : "image/jpeg", 0.84); continue;
+      } catch (e) {}
+    }
+    obj[f.path] = "data:" + tp + ";base64," + (await sbB64(f.data));
+  }
+  var txt = JSON.stringify(obj), base = apMid(), CH = 1800000, n = Math.ceil(txt.length / CH), feito = 0;
+  if (n > 60) throw new Error("O site ficou grande demais (" + Math.round(txt.length / 1048576) + " MB). Diminua as imagens do zip.");
+  var tarefas = [];
+  for (var k = 0; k < n; k++) (function (k) {
+    tarefas.push(async function () {
+      for (var t = 0; t < 3; t++) { try { await apPutMedia(base + "z" + k, txt.slice(k * CH, (k + 1) * CH)); break; } catch (e) { if (t === 2) throw new Error("Não consegui enviar o site. Confira a internet e tente de novo."); } }
+      feito++; onMsg("Enviando o site… " + Math.round(feito / n * 100) + "%");
+    });
+  })(k);
+  var fila = tarefas.slice(); await Promise.all([0, 1, 2].map(async function () { while (fila.length) await fila.shift()(); }));
+  return { b: base, n: n };
 }
 function apGetMedia(id) { return fetch("/api/media/" + id, { headers: { "x-key": window.NITRO_KEY || "publico0000000000000000000000000" }, cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }); }
 function apShrink(file) {
@@ -964,13 +989,12 @@ async function apPublish(files, nome, msg) {
 }
 function apEditor(id) {
   var a = id ? (ST.settings.apres || {})[id] : null;
-  AP.ed = { id: id || apMid(), nome: a ? a.nome || "" : "", url: a ? a.url || "" : "", prev: {}, busy: 0, files: null, zip: "" };
+  AP.ed = { pk: a ? a.pk || null : null, id: id || apMid(), nome: a ? a.nome || "" : "", url: a ? a.url || "" : "", prev: {}, busy: 0, files: null, zip: "" };
   var cf = ST.settings.apCfg || {};
   sheet('<h3>' + (id ? "Editar apresentação" : "Nova apresentação") + '</h3>' +
     '<label class="ap-lb" for="apNome">Nome do cliente</label><input id="apNome" class="sb-in" placeholder="Ex.: Positano Móveis Planejados" value="' + esc(AP.ed.nome) + '">' +
     '<label class="ap-lb">Site (.zip)</label>' +
-    '<label class="ap-zip" id="apZipL"><input type="file" id="apZip" accept=".zip,application/zip,application/x-zip-compressed" hidden><span class="ap-zi">' + SB_IC.zip + '</span><span class="ap-zt"><b id="apZipN">' + (AP.ed.url ? "Trocar o .zip do site" : "Escolher o .zip do site") + '</b><small id="apZipS">' + (AP.ed.url ? esc(apHost(AP.ed.url)) + " já está no ar" : "O site é publicado sozinho quando você salvar") + '</small></span></label>' +
-    (sbSenha() ? "" : '<input id="apSenha" class="sb-in" type="password" autocomplete="current-password" placeholder="Senha da publicação de sites" style="margin-top:8px">') +
+    '<label class="ap-zip" id="apZipL"><input type="file" id="apZip" accept=".zip,application/zip,application/x-zip-compressed" hidden><span class="ap-zi">' + SB_IC.zip + '</span><span class="ap-zt"><b id="apZipN">' + (AP.ed.url || (a && a.pk) ? "Trocar o .zip do site" : "Escolher o .zip do site") + '</b><small id="apZipS">' + (a && a.pk ? "Site já carregado" : AP.ed.url ? esc(apHost(AP.ed.url)) : "Só fica na apresentação, não é publicado") + '</small></span></label>' +
     '<details class="ap-det"' + (AP.ed.url && !id ? " open" : "") + '><summary>Ou usar um site que já está no ar</summary><input id="apUrl" class="sb-in" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://nome-do-site.pages.dev" value="' + esc(AP.ed.url) + '"></details>' +
     '<label class="ap-lb" for="apValor">Valor do site</label><input id="apValor" class="sb-in" inputmode="decimal" placeholder="Ex.: 497 ou 497,90" value="' + esc(a ? a.valor || "" : "") + '">' +
     '<label class="ap-lb" for="apCond">Condição</label><input id="apCond" class="sb-in" placeholder="à vista no Pix" value="' + esc(a ? a.cond || "" : "") + '">' +
@@ -992,7 +1016,7 @@ function apEditor(id) {
         try {
           var fs = await sbUnzip(await f.arrayBuffer());
           AP.ed.files = fs; AP.ed.zip = f.name;
-          $("#apZipN").textContent = f.name; $("#apZipS").textContent = fs.length + " arquivos · publica quando você salvar"; $("#apZipL").classList.add("ok");
+          $("#apZipN").textContent = f.name; $("#apZipS").textContent = fs.length + " arquivos · só para a apresentação"; $("#apZipL").classList.add("ok");
           if (!$("#apNome").value.trim()) $("#apNome").value = f.name.replace(/\.zip$/i, "").replace(/[-_]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
         } catch (e) { AP.ed.files = null; $("#apErr").textContent = e.message || String(e); }
       };
@@ -1037,26 +1061,21 @@ document.addEventListener("click", function (e) {
     var er = $("#apErr"), ms = $("#apMsg"); er.textContent = "";
     if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
     if (ed.busy) { er.textContent = "Espere a imagem terminar de enviar."; return; }
-    if (!ed.files && !/^https?:\/\/[^\s.]+\.[^\s]+/i.test(url)) { er.textContent = "Escolha o .zip do site."; return; }
-    var sn = $("#apSenha"); if (sn) { if (!sn.value.trim()) { er.textContent = "Digite a senha da publicação de sites."; return; } sbSetSenha(sn.value.trim()); }
+    if (!ed.files && !ed.pk && !/^https?:\/\/[^\s.]+\.[^\s]+/i.test(url)) { er.textContent = "Escolha o .zip do site."; return; }
     var vv = function (x) { return ($(x) ? $(x).value.trim() : ""); };
     var valor = vv("#apValor"), cond = vv("#apCond"), cond2 = vv("#apCond2");
     var cfg = { anos: vv("#apAnos").replace(/\D/g, "") || "5", sites: vv("#apSites").replace(/\D/g, "") || "300", pix: vv("#apPix"), pixNome: vv("#apPixNome"), wa: vv("#apWa").replace(/\D/g, "") || "5577998080031" };
     ed.saving = true; var bt = $("#apSalvar"); bt.disabled = true;
     (async function () {
       try {
-        if (ed.files) {
-          var slug = sbSlug((nome || ed.zip.replace(/\.zip$/i, "")) + (/-demonstracao$/.test(sbSlug(nome || ed.zip)) ? "" : "-demonstracao")).slice(0, 58).replace(/-+$/, "");
-          ms.textContent = "Publicando o site…";
-          url = await apPublish(ed.files, slug, function (t) { ms.textContent = t; });
-        }
+        var pk = ed.pk;
+        if (ed.files) { ms.textContent = "Preparando o site…"; pk = await apPack(ed.files, function (t) { ms.textContent = t; }); url = ""; }
         var all2 = Object.assign({}, ST.settings.apres || {});
-        all2[ed.id] = { nome: nome, url: url, valor: valor, cond: cond, cond2: cond2, t: Date.now() };
+        all2[ed.id] = { nome: nome, url: url, pk: pk || null, valor: valor, cond: cond, cond2: cond2, t: Date.now() };
         saveSettings({ apres: all2, apCfg: cfg }); AP.ed = null; closeSheet(); render();
         toast("Apresentação pronta. Toque em Apresentar para abrir os slides.", 4500);
       } catch (e) {
         ms.textContent = ""; er.textContent = e.message || String(e); ed.saving = false; bt.disabled = false;
-        if (/senha/i.test(er.textContent)) sbSetSenha("");
       }
     })();
   }
