@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marcenaria</title>
+<meta name="description" content="Marcenaria: móveis planejados e sob medida para casa e comércio.">
+<meta name="theme-color" content="#1C1A17">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+/* =====================================================================
+   DADOS DA EMPRESA — troque só este bloco para cada cliente.
+   Campo vazio ("") esconde a parte do site que depende dele.
+   ===================================================================== */
+var EMPRESA = {
+  nome: "Marcenaria Modelo",
+  logo: "img/logo.png",                  // LOGO: caminho ou link da imagem (ex.: "img/logo.png"). Vazio = monograma com a inicial
+  whatsapp: "5577999999999",             // DDI + DDD + número, só dígitos
+  telefone: "",                          // como aparece no site (vazio = usa o WhatsApp formatado)
+  endereco: "Av. Brumado, 1200 - Centro",
+  cidade: "Vitória da Conquista - BA",
+  regiao: "Vitória da Conquista e região",
+  nota: "4,9",                           // nota no Google ("" esconde a seção)
+  avaliacoes: "87",                      // nº de avaliações no Google
+  google: "",                            // link do perfil no Google Maps (opcional)
+  horario: "",                           // ex.: "Seg a sex, 8h às 18h" (opcional)
+  instagram: ""                          // ex.: "marcenariamodelo" (opcional)
+};
+</script>
+<style>
+:root{
+  --ink:#1C1A17; --ink2:#262420; --ink3:#33302B; --body:#4C4841; --mut:#827B70;
+  --oak:#B07A43; --oak2:#8C5D2E; --oakl:#E8D7BF;
+  --paper:#FAF9F7; --stone:#EFECE7; --line:#DFD9CF; --wa:#1FA855;
+  --disp:"Archivo",system-ui,sans-serif; --txt:"Inter",system-ui,sans-serif;
+  --r:16px; --pad:22px;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:var(--txt);color:var(--body);background:var(--paper);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%}
+a{color:inherit}
+h1,h2,h3{font-family:var(--disp);color:var(--ink);font-stretch:112%;line-height:1.02;letter-spacing:-.015em;text-wrap:balance}
+h2{font-size:clamp(32px,8vw,56px);font-weight:800}
+h3{font-size:19px;font-weight:700;font-stretch:104%;letter-spacing:-.005em}
+p{text-wrap:pretty}
+.wrap{max-width:1200px;margin:0 auto;padding:0 var(--pad)}
+section{padding:84px 0}
+.lead{font-size:17.5px;max-width:540px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 26px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;border:0;cursor:pointer;font-family:var(--txt);transition:transform .15s,box-shadow .15s}
+.btn:active{transform:scale(.98)}
+.btn svg{width:21px;height:21px;flex:none}
+.btn-wa{background:var(--wa);color:#fff;box-shadow:0 10px 26px -12px rgba(31,168,85,.8)}
+.btn-dk{background:var(--ink);color:#fff}
+.btn-ln{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+:focus-visible{outline:3px solid var(--oak);outline-offset:3px}
+
+/* cota — linha de medida de projeto: a assinatura visual do site */
+.cota{display:flex;align-items:center;gap:10px;color:var(--oak2);font:600 12.5px/1 var(--txt);letter-spacing:.02em;margin-bottom:18px}
+.cota::before,.cota::after{content:"";width:1.5px;height:12px;background:currentColor;flex:none}
+.cota::after{order:2}
+.cota b{order:1;width:56px;height:1.5px;background:currentColor;flex:none}
+.cota span{order:3}
+.dark .cota{color:var(--oakl)}
+
+/* topo */
+header{position:sticky;top:0;z-index:20;background:rgba(250,249,247,.9);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(223,217,207,.7)}
+header .wrap{display:flex;align-items:center;height:68px;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;min-width:0}
+.brand .mk{width:40px;height:40px;border-radius:10px;background:var(--ink);color:var(--oakl);display:grid;place-items:center;font:800 18px var(--disp);font-stretch:120%;flex:none}
+.brand img{height:46px;width:auto;max-width:150px;object-fit:contain}
+.brand .nm{font:800 16.5px/1.05 var(--disp);font-stretch:108%;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.brand .nm small{display:block;font:500 11.5px var(--txt);color:var(--mut);margin-top:2px}
+header .btn{margin-left:auto;height:42px;padding:0 17px;font-size:14px}
+header nav{display:none;gap:28px;margin-left:auto;font-weight:600;font-size:14.5px}
+header nav a{text-decoration:none;color:var(--ink);opacity:.8}
+header nav a:hover{opacity:1}
+
+/* hero */
+.hero{padding:18px 0 0}
+.plate{position:relative;border-radius:22px;overflow:hidden;background-color:var(--ink);background-image:linear-gradient(rgba(232,215,191,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(232,215,191,.055) 1px,transparent 1px),linear-gradient(rgba(24,22,19,.9),rgba(24,22,19,.94)),url(https://nitrovendas.pages.dev/kits/marcenaria/img/cozinha.jpg);background-size:28px 28px,28px 28px,cover,cover;background-position:-1px -1px,-1px -1px,center,center;display:flex;flex-direction:column;justify-content:space-between;padding:26px 24px 22px}
+.plate::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 0%,transparent 40%,rgba(0,0,0,.35));pointer-events:none}
+.draw{width:100%;height:auto;flex:none;overflow:visible;margin-top:4px}
+.draw .dl{fill:none;stroke:rgba(232,215,191,.78);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.draw .dm{fill:none;stroke:var(--oak);stroke-width:1.4}
+.draw .dt{fill:var(--oak);font:600 11px var(--txt);letter-spacing:.04em}
+.draw .dl path,.draw .dm path{stroke-dasharray:1600;stroke-dashoffset:1600;animation:ln 2.2s cubic-bezier(.6,.1,.2,1) forwards}
+.draw .dl path:nth-child(2){animation-delay:.15s}.draw .dl path:nth-child(3){animation-delay:.3s}.draw .dl path:nth-child(4){animation-delay:.45s}.draw .dl path:nth-child(5){animation-delay:.6s}.draw .dl path:nth-child(6){animation-delay:.7s}
+.draw .dm path{animation-delay:1s}.draw .dt{opacity:0;animation:fd .6s 1.9s forwards}
+@keyframes ln{to{stroke-dashoffset:0}}@keyframes fd{to{opacity:1}}
+.badge{position:relative;z-index:1;margin-top:18px;background:#FFFDFA;border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;box-shadow:0 18px 40px -18px rgba(0,0,0,.6);opacity:0;transform:translateY(10px);animation:up .7s 1.4s forwards}
+@keyframes up{to{opacity:1;transform:none}}
+.badge img{height:52px;width:auto;max-width:100%;object-fit:contain}
+.badge .bm{display:flex;align-items:center;gap:12px}
+.badge .bm .mk{width:46px;height:46px;border-radius:11px;background:var(--ink);color:var(--oakl);display:grid;place-items:center;font:800 21px var(--disp);font-stretch:120%}
+.badge .bm b{font:800 22px/1.05 var(--disp);font-stretch:110%;color:var(--ink)}
+.badge small{font:600 12px var(--txt);color:var(--oak2);letter-spacing:.03em}
+.hero .grid{display:flex;flex-direction:column}
+.hero .txt{padding:14px 0 0}
+.hero .plate{order:2;margin-top:34px}
+.hero h1{font-size:clamp(40px,10.6vw,84px);font-weight:850;font-stretch:118%}
+.hero h1 em{font-style:normal;color:var(--oak)}
+.hero p{font-size:17px;margin:14px 0 22px;max-width:500px}
+.hero .ctas{display:flex;flex-direction:column;gap:10px}
+.rate{display:flex;align-items:center;gap:10px;margin-top:22px;font-size:14px;color:var(--mut)}
+.rate b{color:var(--ink);font-size:15px}
+.stars{color:#E9A23B;letter-spacing:1.5px;font-size:15px}
+
+.trust{margin-top:56px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr}
+.trust div{display:flex;align-items:center;gap:11px;padding:18px 4px;font-weight:600;font-size:14.5px;color:var(--ink)}
+.trust div:nth-child(odd){border-right:1px solid var(--line)}
+.trust div:nth-child(-n+2){border-bottom:1px solid var(--line)}
+.trust div:nth-child(even){padding-left:16px}
+.trust svg{width:22px;height:22px;color:var(--oak);flex:none}
+
+/* ambientes */
+.amb{display:grid;grid-auto-flow:column;grid-auto-columns:78%;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:var(--pad);padding:4px var(--pad) 10px;margin:34px calc(var(--pad) * -1) 0;scrollbar-width:none}
+.amb::-webkit-scrollbar{display:none}
+.amb a{scroll-snap-align:start;position:relative;border-radius:var(--r);overflow:hidden;aspect-ratio:3/4;text-decoration:none;background:#cfc6b8 center/cover;isolation:isolate}
+.amb a::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 48%,rgba(20,18,15,.85));z-index:0}
+.amb .lb{position:absolute;left:18px;right:18px;bottom:17px;z-index:1;color:#fff}
+.amb .lb b{display:block;font:800 23px/1.05 var(--disp);font-stretch:112%}
+.amb .lb small{display:block;font-size:13.5px;color:#E6DFD4;margin-top:3px}
+.amb .lb em{font-style:normal;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px)}
+.swipe{font-size:13px;color:var(--mut);margin-top:10px}
+
+/* 3D x real */
+.real{background:#151310;position:relative;overflow:hidden}
+.real::before{content:"";position:absolute;left:50%;top:38%;width:900px;height:900px;margin-left:-450px;background:radial-gradient(closest-side,rgba(176,122,67,.22),transparent);pointer-events:none}
+.real .wrap{position:relative}
+.rhead{text-align:center;max-width:760px;margin:0 auto}
+.rhead .cota{justify-content:center}
+.rhead .lead{margin:16px auto 0}
+.rfoot{display:grid;gap:16px;margin-top:30px}
+.rfoot div{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:#C9C2B6}
+.rfoot svg{width:22px;height:22px;color:var(--oakl);flex:none;margin-top:1px}
+.rfoot b{color:#fff}
+.cmp{position:relative;margin-top:40px;border-radius:20px;overflow:hidden;aspect-ratio:1/1;box-shadow:0 40px 80px -40px rgba(0,0,0,.8),0 0 0 1px rgba(232,215,191,.12);user-select:none;-webkit-user-select:none;touch-action:pan-y;background:#ccc}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;color:transparent}
+.cmp .top{clip-path:inset(0 50% 0 0)}
+.cmp .bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;transform:translateX(-1px);pointer-events:none}
+.cmp .knob{position:absolute;top:50%;left:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#fff;box-shadow:0 8px 22px rgba(0,0,0,.3);display:grid;place-items:center;pointer-events:none;color:var(--ink)}
+.cmp .tg{position:absolute;top:14px;padding:7px 12px;border-radius:999px;font:700 12px var(--txt);background:rgba(28,26,23,.8);color:#fff;pointer-events:none}
+.cmp .tg.l{left:14px}.cmp .tg.r{right:14px;background:#fff;color:var(--ink)}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.hint{font-size:13.5px;color:var(--mut);margin-top:12px;text-align:center}
+.mini{display:grid;gap:14px;margin-top:28px}
+.mini div{display:flex;gap:12px;align-items:flex-start;font-size:15.5px}
+.mini svg{width:22px;height:22px;color:var(--oak);flex:none;margin-top:2px}
+.mini b{color:var(--ink)}
+
+/* processo */
+.steps{margin-top:40px;display:grid;counter-reset:s}
+.step{display:grid;grid-template-columns:54px 1fr;gap:0 18px;position:relative;padding-bottom:34px}
+.step:last-child{padding-bottom:0}
+.step::before{counter-increment:s;content:counter(s,decimal-leading-zero);width:54px;height:54px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font:800 17px var(--disp);color:var(--ink);background:var(--paper);position:relative;z-index:1}
+.step::after{content:"";position:absolute;left:26.5px;top:54px;bottom:0;border-left:1.5px dashed var(--line)}
+.step:last-child::after{display:none}
+.step h3{margin:13px 0 6px}
+.step p{font-size:15.5px}
+
+/* acabamento */
+.dark{background:var(--ink);color:#C9C2B6}
+.dark h2,.dark h3{color:#fff}
+.acab .grid{display:grid;gap:30px}
+.acab .ph{border-radius:var(--r);aspect-ratio:3/4;background:#3a342c url(https://nitrovendas.pages.dev/kits/marcenaria/img/detalhe.jpg) center/cover;position:relative}
+.acab ul{list-style:none;padding:0;margin-top:26px}
+.acab li{display:grid;grid-template-columns:30px 1fr;gap:14px;padding:18px 0;border-top:1px solid var(--ink3)}
+.acab li:last-child{border-bottom:1px solid var(--ink3)}
+.acab li svg{width:24px;height:24px;color:var(--oakl);margin-top:2px}
+.acab li b{display:block;color:#fff;font-size:16.5px;margin-bottom:2px}
+.acab li span{font-size:15px}
+
+/* oficina */
+.ofc{position:relative;padding:0;min-height:560px;display:flex;align-items:flex-end;background:#2a2621 url(https://nitrovendas.pages.dev/kits/marcenaria/img/oficina.jpg) center/cover;color:#fff;isolation:isolate}
+.ofc::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,18,15,.1) 20%,rgba(20,18,15,.88));z-index:-1}
+.ofc .wrap{padding-top:90px;padding-bottom:56px;width:100%}
+.ofc h2{color:#fff;max-width:680px}
+.ofc p{color:#E2DBCF;max-width:520px;margin-top:16px;font-size:17px}
+.ofc .cota{color:var(--oakl)}
+
+/* diferenciais */
+.why{display:grid;gap:0;margin-top:36px;border-top:1px solid var(--line)}
+.why div{padding:24px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:36px 1fr;gap:4px 16px}
+.why svg{width:28px;height:28px;color:var(--oak);grid-row:span 2}
+.why p{font-size:15.5px}
+
+/* google */
+.gg{background:var(--stone)}
+.gg .box{display:grid;gap:18px;justify-items:start}
+.gg .score{display:flex;align-items:baseline;gap:14px}
+.gg .score b{font:850 clamp(88px,24vw,150px)/.9 var(--disp);color:var(--ink);font-stretch:115%;letter-spacing:-.03em}
+.gg .score span{font-size:15px;color:var(--mut);line-height:1.4}
+.gg .stars{font-size:24px}
+
+/* faq */
+.faq{margin-top:30px;border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;padding:21px 44px 21px 0;font-weight:600;color:var(--ink);font-size:16.5px;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";position:absolute;right:4px;top:50%;width:24px;height:24px;margin-top:-12px;border-radius:50%;border:1.5px solid var(--line);background:linear-gradient(var(--ink),var(--ink)) center/10px 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) center/1.5px 10px no-repeat;transition:transform .2s}
+.faq details[open] summary::after{background:linear-gradient(var(--ink),var(--ink)) center/10px 1.5px no-repeat;transform:rotate(180deg)}
+.faq details p{padding:0 30px 22px 0;font-size:15.5px}
+
+/* orçamento */
+.form{margin-top:30px;background:var(--ink2);border:1px solid var(--ink3);border-radius:20px;padding:24px}
+.form label.t{display:block;color:#fff;font-weight:600;font-size:15px;margin:0 0 11px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.opts button{height:42px;padding:0 15px;border-radius:999px;border:1.5px solid #4A453D;background:transparent;color:#E8E2D8;font:500 14.5px var(--txt);cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.opts button[aria-pressed="true"]{background:var(--oakl);border-color:var(--oakl);color:var(--ink);font-weight:700}
+.form input{width:100%;height:52px;border-radius:12px;border:1.5px solid #4A453D;background:#181613;color:#fff;font:16px var(--txt);padding:0 15px;margin-bottom:24px}
+.form input::placeholder{color:#8B8478}
+.form input:focus{outline:none;border-color:var(--oakl)}
+.form .btn{width:100%}
+.form small{display:block;text-align:center;margin-top:12px;font-size:13px;color:#9B9488}
+
+/* localização */
+.loc .card{margin-top:30px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#fff}
+.loc iframe{display:block;width:100%;height:320px;border:0;filter:grayscale(.25) contrast(1.02)}
+.loc .info{padding:22px;display:grid;gap:16px}
+.loc .row{display:grid;grid-template-columns:24px 1fr;gap:12px;font-size:15.5px}
+.loc .row svg{width:22px;height:22px;color:var(--oak);margin-top:1px}
+.loc .row b{display:block;color:var(--ink);font-size:13px;font-weight:600;margin-bottom:1px}
+.loc .row a{text-decoration:none}
+.loc .acts{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+
+footer{background:#151310;color:#958E82;padding:48px 0 110px;font-size:14.5px}
+footer .brand .nm{color:#fff}footer .brand .nm small{color:#958E82}
+footer .brand .mk{background:var(--oakl);color:var(--ink)}
+footer .brand img{background:#fff;padding:6px 10px;border-radius:10px;height:50px}
+footer .ln{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:24px}
+footer .ln a{text-decoration:none;color:#D6CFC3}
+footer .cr a{color:#D6CFC3;text-decoration:none;border-bottom:1px solid #4A453D}
+footer .cr{margin-top:28px;padding-top:18px;border-top:1px solid #2B2824;font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+
+.fab{position:fixed;right:16px;bottom:16px;z-index:30;width:60px;height:60px;border-radius:50%;background:var(--wa);display:grid;place-items:center;box-shadow:0 12px 30px -8px rgba(0,0,0,.45)}
+.fab svg{width:32px;height:32px;color:#fff}
+
+@media (min-width:860px){
+  :root{--pad:40px}
+  section{padding:120px 0}
+  header .wrap{height:76px}
+  header nav{display:flex}header .btn{margin-left:30px}
+  .brand .nm{max-width:260px}
+  .hero{padding:28px 0 0}
+  .hero .grid{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+  .hero .plate{margin-top:0}
+  .plate{order:2;height:min(78vh,640px);padding:44px 40px 36px}
+  .draw{flex:1;min-height:0;height:100%}
+  .badge{padding:20px 24px;flex-direction:row;align-items:center;justify-content:space-between}
+  .badge img{height:60px}
+  .hero .txt{padding:0}
+  .hero .ctas{flex-direction:row}
+  .trust{grid-template-columns:repeat(4,1fr);margin-top:72px}
+  .trust div,.trust div:nth-child(even){padding:22px 20px;border:0;border-right:1px solid var(--line)}
+  .trust div:first-child{padding-left:0}
+  .trust div:last-child{border-right:0}
+  .amb-top{display:flex;justify-content:space-between;align-items:flex-end;gap:40px}
+  .amb{grid-auto-flow:row;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,300px);overflow:visible;margin:44px 0 0;padding:0}
+  .amb a{aspect-ratio:auto}
+  .amb a:first-child{grid-row:span 2}
+  .amb a:nth-child(n+8){display:none}
+  .swipe{display:none}
+  .cmp{aspect-ratio:3/2;margin-top:56px}
+  .rfoot{grid-template-columns:repeat(3,1fr);gap:32px;margin-top:40px}
+  .acab .grid{grid-template-columns:1fr 1fr;gap:80px;align-items:center}
+  .ofc{min-height:640px}
+  .ofc .wrap{padding-bottom:80px}
+  .why{grid-template-columns:repeat(4,1fr);border-top:0;gap:0 28px}
+  .why div{grid-template-columns:1fr;border-top:1px solid var(--ink);border-bottom:0;padding-top:22px;gap:0}
+  .why svg{grid-row:auto;margin-bottom:18px}
+  .why h3{margin-bottom:6px}
+  .steps{grid-template-columns:repeat(4,1fr);gap:28px}
+  .step{grid-template-columns:1fr;padding:0}
+  .step::after{left:54px;right:-28px;top:26.5px;bottom:auto;border-left:0;border-top:1.5px dashed var(--line)}
+  .gg .box{grid-template-columns:auto 1fr;align-items:center;gap:60px}
+  .faqw{display:grid;grid-template-columns:.8fr 1.2fr;gap:80px}
+  .faq{margin-top:0}
+  .orc .wrap{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
+  .form{margin-top:0;padding:32px}
+  .loc .card{display:grid;grid-template-columns:1.4fr 1fr}
+  .loc iframe{height:100%;min-height:420px}
+  .loc .info{padding:36px;align-content:center}
+  footer{padding-bottom:48px}
+}
+@media (min-width:1200px){.amb{grid-template-rows:repeat(2,340px)}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.draw path,.draw .dt,.badge{animation:none!important;stroke-dashoffset:0!important;opacity:1!important;transform:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <!-- LOGO: definida em EMPRESA.logo; sem logo, aparece o monograma -->
+    <a class="brand" href="#" data-brand></a>
+    <nav><a href="#ambientes">Ambientes</a><a href="#como">Como funciona</a><a href="#duvidas">Dúvidas</a><a href="#local" data-need="endereco">Onde estamos</a></nav>
+    <a class="btn btn-wa" data-wa="Olá! Vim pelo site e quero um orçamento.">Orçamento</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="grid">
+      <div class="plate" aria-hidden="true">
+        <svg class="draw" viewBox="0 0 410 340" preserveAspectRatio="xMidYMid meet">
+          <g class="dl">
+            <path d="M24 34H392M24 318H392"/>
+            <path d="M44 40h100v270H44zM44 112h100M44 238h100M52 120h84v44H52zM58 126h52v32H58zM52 172h84v58H52zM60 182h68v38H60zM118 141h10"/>
+            <path d="M152 40h228v92H152zM228 40v92M304 40v92M160 124h60M236 124h60M312 124h60"/>
+            <path d="M246 132h40l8 16h-56zM152 196h228M152 204h228M196 196v-14c0-8 6-12 12-12s12 4 12 12M300 196v-4h48v4"/>
+            <path d="M152 204h228v96H152zM212 204v96M152 236h60M152 268h60M292 204v96M160 220h44M160 252h44M160 284h44M220 212v20M284 212v20M300 212v20"/>
+            <path d="M44 300v10h336v-10"/>
+          </g>
+          <g class="dm">
+            <path d="M44 20H380M44 14v12M380 14v12"/>
+            <path d="M398 40V310M392 40h12M392 310h12"/>
+            <path d="M28 204V310M22 204h12M22 310h12"/>
+          </g>
+          <g class="dt"><text x="212" y="12" text-anchor="middle">3,20 m</text><text x="410" y="175" text-anchor="middle" transform="rotate(90 404 175)">2,60 m</text><text x="16" y="257" text-anchor="middle" transform="rotate(-90 16 257)">0,90 m</text></g>
+        </svg>
+        <div class="badge"><span data-brand-plate></span><small>Marcenaria · Móveis sob medida</small></div>
+      </div>
+      <div class="txt">
+        <div class="cota"><b></b><span><span data-f="nome"></span> · marcenaria</span></div>
+        <h1>Móveis feitos na medida <em>do seu espaço.</em></h1>
+        <p>Móveis planejados e sob medida para casa e comércio em <span data-f="regiao"></span>. Conte o que você precisa e peça seu orçamento pelo WhatsApp.</p>
+        <div class="ctas">
+          <a class="btn btn-wa" data-wa="Olá! Vim pelo site e quero um orçamento."><svg data-ic="wa"></svg>Pedir orçamento</a>
+          <a class="btn btn-ln" href="#ambientes">Ver ambientes</a>
+        </div>
+        <div class="rate" data-need="nota"><span class="stars">★★★★★</span><span><b data-f="nota"></b> no Google · <span data-f="avaliacoes"></span> avaliações</span></div>
+      </div>
+    </div>
+    <div class="trust">
+      <div><svg data-ic="level"></svg>Sob medida</div>
+      <div><svg data-ic="layers"></svg>MDF e madeira</div>
+      <div><svg data-ic="drawer"></svg>Casa e comércio</div>
+      <div><svg data-ic="wa"></svg>Orçamento no WhatsApp</div>
+    </div>
+  </div>
+</section>
+
+<section id="ambientes" style="padding-top:96px">
+  <div class="wrap">
+    <div class="amb-top">
+      <div>
+        <div class="cota"><b></b><span>ambientes</span></div>
+        <h2>Móveis para cada canto da casa.</h2>
+      </div>
+      <p class="lead">Toque no que você quer fazer e fale direto com a gente pelo WhatsApp.</p>
+    </div>
+    <div class="amb">
+      <a data-amb="cozinha" style="background-image:url(https://nitrovendas.pages.dev/kits/marcenaria/img/cozinha.jpg)"><span class="lb"><b>Cozinhas</b><small>Armários, torres e bancadas</small><em>Orçar cozinha →</em></span></a>
+      <a data-amb="dormitório" style="background-image:url(https://nitrovendas.pages.dev/kits/marcenaria/img/dormitorio.jpg)"><span class="lb"><b>Dormitórios</b><small>Guarda-roupas e cabeceiras</small><em>Orçar →</em></span></a>
+      <a data-amb="closet" style="background-image:url(https://nitrovendas.pages.dev/kits/marcenaria/img/closet.jpg)"><span class="lb"><b>Closets</b><small>Tudo à vista e no lugar</small><em>Orçar →</em></span></a>
+      <a data-amb="sala" style="background-image:url(https://nitrovendas.pages.dev/kits/marcenaria/img/sala.jpg)"><span class="lb"><b>Salas</b><small>Painéis de TV e racks</small><em>Orçar →</em></span></a>
+      <a data-amb="banheiro" style="background-image:url(https://nitrovendas.pages.dev/kits/marcenaria/img/banheiro.jpg)"><span class="lb"><b>Banheiros</b><small>Gabinetes e nichos</small><em>Orçar →</em></span></a>
+      <a data-amb="home office" style="background-image:url(https://nitrovendas.pages.dev/kits/marcenaria/img/office.jpg)"><span class="lb"><b>Home office</b><small>Bancadas e prateleiras</small><em>Orçar →</em></span></a>
+      <a data-amb="móveis para comércio" style="background-image:url(https://nitrovendas.pages.dev/kits/marcenaria/img/comercial.jpg)"><span class="lb"><b>Comercial</b><small>Lojas, clínicas e escritórios</small><em>Orçar →</em></span></a>
+    </div>
+    <p class="swipe">Arraste para o lado para ver mais →</p>
+  </div>
+</section>
+
+<section class="dark real" id="antes-depois">
+  <div class="wrap">
+    <div class="rhead">
+      <div class="cota"><b></b><span>antes e depois</span></div>
+      <h2>Do jeito que estava<br>ao móvel no lugar.</h2>
+      <p class="lead">Arraste e veja a diferença que móvel sob medida faz no mesmo espaço.</p>
+    </div>
+    <div class="cmp" id="cmp">
+      <img src="https://nitrovendas.pages.dev/kits/marcenaria/img/par_real.jpg" alt="Cozinha depois, com móveis sob medida">
+      <img class="top" src="https://nitrovendas.pages.dev/kits/marcenaria/img/par_antes.jpg" alt="A mesma cozinha antes, sem móveis">
+      <span class="tg l">Antes</span><span class="tg r">Depois</span>
+      <div class="bar"></div>
+      <div class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+      <input type="range" min="0" max="100" value="50" aria-label="Comparar a cozinha antes e depois">
+    </div>
+    <div class="rfoot">
+      <div><svg data-ic="level"></svg><span><b>Na medida certa.</b> Feito para as paredes reais do seu espaço.</span></div>
+      <div><svg data-ic="check"></svg><span><b>Do seu jeito.</b> Você escolhe cores, puxadores e divisões.</span></div>
+      <div><svg data-ic="wa"></svg><span><b>Comece pelo WhatsApp.</b> Mande fotos e as medidas aproximadas.</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="como">
+  <div class="wrap">
+    <div class="cota"><b></b><span>como funciona</span></div>
+    <h2>Do primeiro contato ao móvel montado.</h2>
+    <div class="steps">
+      <div class="step"><div><h3>Contato</h3><p>Chame no WhatsApp, conte o que você quer fazer e mande fotos do espaço.</p></div></div>
+      <div class="step"><div><h3>Medidas e orçamento</h3><p>As medidas são conferidas e você recebe o orçamento com material e acabamento.</p></div></div>
+      <div class="step"><div><h3>Produção</h3><p>Com tudo aprovado, as peças são cortadas e preparadas na marcenaria.</p></div></div>
+      <div class="step"><div><h3>Montagem</h3><p>O móvel é montado no lugar, com portas e gavetas reguladas.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="dark acab">
+  <div class="wrap grid">
+    <div class="ph" role="img" aria-label="Gaveta com corrediça telescópica e divisor de talheres"></div>
+    <div>
+      <div class="cota"><b></b><span>acabamento</span></div>
+      <h2>O que faz um móvel durar.</h2>
+      <p class="lead">Na hora de fazer o seu, vale prestar atenção nestes detalhes.</p>
+      <ul>
+        <li><svg data-ic="layers"></svg><div><b>Material certo para cada lugar</b><span>Cozinha e banheiro pedem material que aguente umidade.</span></div></li>
+        <li><svg data-ic="drawer"></svg><div><b>Boas ferragens</b><span>Corrediças e dobradiças firmes fazem portas e gavetas durarem.</span></div></li>
+        <li><svg data-ic="edge"></svg><div><b>Bordas bem acabadas</b><span>Borda fechada não descola, não solta farpa e protege a peça.</span></div></li>
+        <li><svg data-ic="level"></svg><div><b>Montagem no nível</b><span>Móvel ajustado às paredes reais fica alinhado e fecha certinho.</span></div></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="ofc" aria-label="Nossa oficina">
+  <div class="wrap">
+    <div class="cota"><b></b><span>marcenaria</span></div>
+    <h2>Feito peça por peça, na medida certa.</h2>
+    <p>Cada móvel é cortado, montado e acabado para caber no seu espaço e no seu jeito de usar.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="cota"><b></b><span>sob medida</span></div>
+    <h2>Por que fazer sob medida.</h2>
+    <div class="why">
+      <div><svg data-ic="level"></svg><h3>Aproveita cada canto</h3><p>Do chão ao teto, sem espaço perdido nem vão sobrando.</p></div>
+      <div><svg data-ic="check"></svg><h3>Do seu jeito</h3><p>Cores, puxadores e divisões escolhidos por você.</p></div>
+      <div><svg data-ic="layers"></svg><h3>Pensado para o uso</h3><p>Gavetas, nichos e prateleiras onde você realmente precisa.</p></div>
+      <div><svg data-ic="team"></svg><h3>Fala direto com quem faz</h3><p>Você conversa com a marcenaria, sem intermediário.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="gg" data-need="nota">
+  <div class="wrap box">
+    <div class="score"><b data-f="nota"></b><span>de 5<br>no Google</span></div>
+    <div>
+      <div class="stars">★★★★★</div>
+      <h2 style="margin-top:12px">Avaliação dos clientes.</h2>
+      <p class="lead">Nota no Google, com <b data-f="avaliacoes"></b> avaliações.</p>
+      <a class="btn btn-ln" style="margin-top:22px" data-need="google" data-href="google" target="_blank" rel="noopener">Ver avaliações no Google</a>
+    </div>
+  </div>
+</section>
+
+<section id="duvidas">
+  <div class="wrap faqw">
+    <div>
+      <div class="cota"><b></b><span>dúvidas</span></div>
+      <h2>Perguntas frequentes.</h2>
+    </div>
+    <div class="faq">
+      <details><summary>Quanto custa um móvel sob medida?</summary><p>Depende do tamanho, do material e das ferragens. Mande fotos do espaço e as medidas aproximadas no WhatsApp para receber o orçamento.</p></details>
+      <details><summary>Preciso ter as medidas exatas?</summary><p>Não. Para começar, fotos e medidas aproximadas já ajudam. As medidas certas são conferidas antes de produzir.</p></details>
+      <details><summary>Quanto tempo leva para ficar pronto?</summary><p>Depende do tamanho do trabalho. O prazo é combinado junto com o orçamento.</p></details>
+      <details><summary>Vocês fazem outros móveis e peças além dos da foto?</summary><p>Conte no WhatsApp o que você precisa. A gente responde se faz e como fica.</p></details>
+      <details><summary>Vocês atendem a minha cidade?</summary><p>Atendemos <span data-f="regiao"></span>. Mande sua cidade e bairro no WhatsApp que a gente confirma.</p></details>
+      <details><summary>Como peço meu orçamento?</summary><p>Pelo WhatsApp: diga o que quer fazer, mande fotos do espaço e as medidas aproximadas. Ou use o formulário logo abaixo.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="dark orc" id="orcamento">
+  <div class="wrap">
+    <div>
+      <div class="cota"><b></b><span>orçamento</span></div>
+      <h2>Conta pra gente o que você quer fazer.</h2>
+      <p class="lead">Marque o que você quer fazer. A mensagem já sai pronta para o nosso WhatsApp.</p>
+    </div>
+    <form class="form" id="orc">
+      <label class="t">O que você quer fazer?</label>
+      <div class="opts" id="ambs">
+        <button type="button" aria-pressed="false">Cozinha</button><button type="button" aria-pressed="false">Dormitório</button><button type="button" aria-pressed="false">Closet</button><button type="button" aria-pressed="false">Sala</button><button type="button" aria-pressed="false">Banheiro</button><button type="button" aria-pressed="false">Home office</button><button type="button" aria-pressed="false">Comercial</button><button type="button" aria-pressed="false">Outro</button>
+      </div>
+      <label class="t">Para quando?</label>
+      <div class="opts" id="qdo">
+        <button type="button" aria-pressed="false">O quanto antes</button><button type="button" aria-pressed="false">Em 1 a 3 meses</button><button type="button" aria-pressed="false">Ainda pesquisando</button>
+      </div>
+      <label class="t" for="bairro">Bairro e cidade</label>
+      <input id="bairro" autocomplete="address-level2" placeholder="Seu bairro e cidade">
+      <button class="btn btn-wa" type="submit"><svg data-ic="wa"></svg>Enviar no WhatsApp</button>
+      <small>Você revisa a mensagem antes de enviar.</small>
+    </form>
+  </div>
+</section>
+
+<section class="loc" id="local" data-need="endereco">
+  <div class="wrap">
+    <div class="cota"><b></b><span>onde estamos</span></div>
+    <h2>Venha conhecer a gente.</h2>
+    <div class="card">
+      <iframe id="mapa" title="Mapa da localização" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      <div class="info">
+        <div class="row"><svg data-ic="pin"></svg><div><b>Endereço</b><span data-f="endereco"></span><br><span data-f="cidade"></span></div></div>
+        <div class="row"><svg data-ic="phone"></svg><div><b>Telefone e WhatsApp</b><a data-wa="Olá! Vim pelo site." data-f="telefone"></a></div></div>
+        <div class="row" data-need="horario"><svg data-ic="clock"></svg><div><b>Atendimento</b><span data-f="horario"></span></div></div>
+        <div class="acts">
+          <a class="btn btn-dk" id="rota" target="_blank" rel="noopener"><svg data-ic="route"></svg>Como chegar</a>
+          <a class="btn btn-wa" data-wa="Olá! Vim pelo site e quero um orçamento."><svg data-ic="wa"></svg>Chamar no WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#" data-brand></a>
+    <div class="ln">
+      <a href="#ambientes">Ambientes</a><a href="#como">Como funciona</a><a href="#duvidas">Dúvidas</a><a data-wa="Olá! Vim pelo site.">WhatsApp</a><a data-need="instagram" data-href="instagram" target="_blank" rel="noopener">Instagram</a>
+    </div>
+    <div class="cr"><span>© <span id="ano"></span> <span data-f="nome"></span> · Marcenaria em <span data-f="cidade"></span></span><span>Site desenvolvido por <a href="https://instagram.com/agencia.nitro" target="_blank" rel="noopener">Agência Nitro</a></span></div>
+  </div>
+</footer>
+
+<a class="fab" data-wa="Olá! Vim pelo site e quero um orçamento." aria-label="Falar no WhatsApp"><svg data-ic="wa"></svg></a>
+
+<script>
+(function () {
+  var E = EMPRESA, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var IC = {
+    wa: '<path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/>',
+    cube: '<path d="M12 2.5 3.5 7v10l8.5 4.5 8.5-4.5V7L12 2.5Zm0 0v19M3.5 7 12 11.5 20.5 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    saw: '<path d="M3 15.5h14.5l3.5-4H7.5L3 15.5Zm0 0V19h14.5v-3.5M7.5 11.5l2-2m2 2 2-2m2 2 2-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>',
+    shield: '<path d="M12 3 4.5 6v6c0 4.8 3.2 7.8 7.5 9 4.3-1.2 7.5-4.2 7.5-9V6L12 3Zm-3.5 9 2.5 2.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    drawer: '<path d="M3 5h18v14H3zM3 12h18M10 8.5h4M10 15.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>',
+    edge: '<path d="M4 20V8a4 4 0 0 1 4-4h12M8 20V9a1 1 0 0 1 1-1h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    level: '<path d="M2 9h20v6H2zM10 12h4M6 9v2M18 9v2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>',
+    cal: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>',
+    team: '<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9c0-3.3 2.7-6 6-6s6 2.7 6 6m1-9a3 3 0 1 0 0-6m2 15c0-2.4-1.3-4.4-3.2-5.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    check: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-4-9 2.8 2.8L16 9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    pin: '<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21Zm0-8.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    clock: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4.5l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    route: '<path d="M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12-10a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 17h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
+  };
+  function fmtTel(n) { var d = String(n || "").replace(/\D/g, ""); if (d.indexOf("55") === 0 && d.length > 11) d = d.slice(2); if (d.length === 11) return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7); if (d.length === 10) return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6); return n || ""; }
+  if (!E.telefone) E.telefone = fmtTel(E.whatsapp); else E.telefone = fmtTel(E.telefone);
+  if (!E.regiao) E.regiao = String(E.cidade || "").replace(/\s*-\s*[A-Z]{2}$/, "") + " e região";
+
+  $$("svg[data-ic]").forEach(function (s) { s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = IC[s.dataset.ic] || ""; });
+  $$("[data-f]").forEach(function (el) { el.textContent = E[el.dataset.f] || ""; });
+  $$("[data-need]").forEach(function (el) { if (!String(E[el.dataset.need] || "").trim()) el.remove(); });
+
+  // logo
+  var ini = String(E.nome || "M").replace(/^(marcenaria|móveis|moveis|planejados)\s+/i, "").trim().charAt(0).toUpperCase() || "M";
+  $$("[data-brand]").forEach(function (el) {
+    el.setAttribute("aria-label", E.nome);
+    if (E.logo) { var i = document.createElement("img"); i.src = E.logo; i.alt = E.nome; el.appendChild(i); return; }
+    el.innerHTML = '<span class="mk"></span><span class="nm"><span></span><small>Marcenaria</small></span>';
+    el.querySelector(".mk").textContent = ini; el.querySelector(".nm span").textContent = E.nome;
+  });
+
+  $$("[data-brand-plate]").forEach(function (el) {
+    if (E.logo) { var i = document.createElement("img"); i.src = E.logo; i.alt = E.nome; el.appendChild(i); return; }
+    el.className = "bm"; el.innerHTML = '<span class="mk"></span><b></b>'; el.querySelector(".mk").textContent = ini; el.querySelector("b").textContent = E.nome;
+  });
+  var hrefs = { google: E.google, instagram: E.instagram ? "https://instagram.com/" + String(E.instagram).replace(/^@/, "") : "" };
+  $$("[data-href]").forEach(function (el) { el.href = hrefs[el.dataset.href]; });
+  function wa(t) { var n = String(E.whatsapp || "").replace(/\D/g, ""); if (!n) return "tel:" + String(E.telefone || "").replace(/\D/g, ""); return "https://wa.me/" + n + "?text=" + encodeURIComponent(t); }
+  $$("[data-wa]").forEach(function (el) { el.href = wa(el.dataset.wa); el.target = "_blank"; el.rel = "noopener"; });
+  $$("[data-amb]").forEach(function (el) { el.href = wa("Olá! Vim pelo site e quero um orçamento de " + el.dataset.amb + "."); el.target = "_blank"; el.rel = "noopener"; });
+  document.title = E.nome + " · Marcenaria em " + String(E.cidade).replace(/\s*-\s*[A-Z]{2}$/, "");
+  document.getElementById("ano").textContent = new Date().getFullYear();
+
+  // mapa
+  var q = encodeURIComponent([E.endereco, E.cidade].filter(Boolean).join(", "));
+  var mp = document.getElementById("mapa"); if (mp) mp.src = "https://maps.google.com/maps?q=" + q + "&z=16&output=embed";
+  var rt = document.getElementById("rota"); if (rt) rt.href = E.google || "https://www.google.com/maps/dir/?api=1&destination=" + q;
+
+  // comparador 3D x instalado
+  var cmp = document.getElementById("cmp"), r = cmp.querySelector("input"), top = cmp.querySelector(".top"), bar = cmp.querySelector(".bar"), kn = cmp.querySelector(".knob");
+  function set(v) { top.style.clipPath = "inset(0 " + (100 - v) + "% 0 0)"; bar.style.left = v + "%"; kn.style.left = v + "%"; }
+  var touched = false;
+  r.addEventListener("input", function () { touched = true; set(r.value); });
+  function sweep() {
+    if (touched || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var k = [[0, 50], [700, 14], [1700, 86], [2500, 50]], t0 = performance.now();
+    (function f(t) {
+      if (touched) return; var d = t - t0, i = 1; while (i < k.length - 1 && d > k[i][0]) i++;
+      var a = k[i - 1], b = k[i], p = Math.min(1, Math.max(0, (d - a[0]) / (b[0] - a[0]))); p = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      var v = a[1] + (b[1] - a[1]) * p; set(v); r.value = v; if (d < k[k.length - 1][0]) requestAnimationFrame(f);
+    })(t0);
+  }
+  if ("IntersectionObserver" in window) { var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); setTimeout(sweep, 300); } }, { threshold: .5 }); io.observe(cmp); }
+
+  // orçamento
+  $$(".opts").forEach(function (g) {
+    var single = g.id === "qdo";
+    g.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      var on = b.getAttribute("aria-pressed") === "true";
+      if (single) $$("#qdo button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", on ? "false" : "true");
+    });
+  });
+  document.getElementById("orc").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var a = $$("#ambs [aria-pressed=true]").map(function (b) { return b.textContent; });
+    var w = $$("#qdo [aria-pressed=true]").map(function (b) { return b.textContent; })[0];
+    var l = document.getElementById("bairro").value.trim();
+    var t = "Olá! Vim pelo site e quero um orçamento.";
+    if (a.length) t += "\nAmbientes: " + a.join(", ");
+    if (w) t += "\nPrazo: " + w;
+    if (l) t += "\nLocal: " + l;
+    window.open(wa(t), "_blank", "noopener");
+  });
+})();
+</script>
+</body>
+</html>
