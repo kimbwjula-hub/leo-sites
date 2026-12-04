@@ -881,7 +881,7 @@ $("#nav").onclick = function (e) { var b = e.target.closest("[data-tab]"); if (!
 
 // ---------- visualizador de site (apresentações) ----------
 var AP = { ed: null };
-function apList() { var a = ST.settings.apres || {}; return Object.keys(a).filter(function (k) { return a[k] && a[k].url; }).map(function (k) { return Object.assign({ id: k }, a[k]); }).sort(function (x, y) { return (y.t || 0) - (x.t || 0); }); }
+function apList() { var a = ST.settings.apres || {}; return Object.keys(a).filter(function (k) { return a[k] && (a[k].url || a[k].pk); }).map(function (k) { return Object.assign({ id: k }, a[k]); }).sort(function (x, y) { return (y.t || 0) - (x.t || 0); }); }
 function apLink(id) { return location.origin + "/ver/#" + id; }
 function apHost(u) { try { return new URL(u).host; } catch (e) { return u; } }
 function vApres() {
@@ -889,7 +889,7 @@ function vApres() {
   var h = '<div class="ap"><div class="ap-hero"><div class="ap-ic">' + AP_IC.play + '</div><div><h3>Visualizador de site</h3><p>Monte a apresentação em slides: a Nitro, o site no computador e no celular, o que está incluso, o valor e como fechar. Passe para o lado na chamada ou mande o link para o cliente.</p></div><button class="btn pri big" data-ap="novo">Nova apresentação</button></div>';
   if (!l.length) h += '<div class="empty"><p>Nenhuma apresentação ainda. Toque em Nova apresentação, escolha o site e adicione a imagem do valor.</p></div>';
   h += l.map(function (a) {
-    return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url)) + '</b><small>' + (a.pk ? "Site do zip" : esc(apHost(a.url))) + ' · ' + (a.valor ? "R$ " + esc(a.valor) : "sem valor") + '</small></div>' +
+    return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url || "")) + '</b><small>' + (a.pk ? "Site do zip" : esc(apHost(a.url))) + ' · ' + (a.valor ? "R$ " + esc(a.valor) : "sem valor") + '</small></div>' +
       '<div class="ap-b"><button class="btn pri" data-ap="abrir" data-id="' + esc(a.id) + '">' + AP_IC.play + 'Apresentar</button>' +
       '<button class="btn" data-ap="link" data-id="' + esc(a.id) + '">' + AP_IC.link + 'Link do cliente</button>' +
       '<button class="btn" data-ap="editar" data-id="' + esc(a.id) + '">Editar</button>' +
