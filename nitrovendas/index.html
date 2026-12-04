@@ -278,6 +278,13 @@ body:has(#xpage) .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 .ap-th small{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 6px;border-radius:6px}
 .ap-th button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1}
 .ap-add{display:inline-flex;margin-bottom:6px}
+.ap-zip{display:flex;align-items:center;gap:12px;border:1.5px dashed #c7ced3;border-radius:14px;padding:14px;cursor:pointer;background:#fafbfb}
+.ap-zip.ok{border-style:solid;border-color:var(--g);background:#f1faf7}
+.ap-zi{width:40px;height:40px;border-radius:10px;background:#e7f6f1;color:var(--g);display:grid;place-items:center;flex:none}
+.ap-zt b{display:block;font-size:14.5px}.ap-zt small{color:var(--mut);font-size:12.5px}
+.ap-det{margin-top:8px}.ap-det summary{cursor:pointer;color:var(--mut);font-size:13px;padding:4px 0}
+.ap-ta{height:auto;padding:10px 12px;margin-top:8px;font:14px/1.5 inherit;resize:vertical}
+.ap-lb input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px;accent-color:var(--g)}
 select.sb-in{appearance:auto}
 </style>
 </head>
@@ -917,24 +924,74 @@ function apShrink(file) {
     fr.onerror = no; fr.readAsDataURL(file);
   });
 }
+var AP_INC = ["Site profissional pronto e no ar", "Versão para computador e celular", "Botão direto para o seu WhatsApp", "Fotos dos seus trabalhos", "Mapa e endereço da empresa", "Link para colocar no Instagram e no Google"];
+async function apPublish(files, nome, msg) {
+  var pr = await sbApi("preparar", { nome: nome });
+  if (pr._st === 401) throw new Error("Senha da publicação errada. Digite de novo.");
+  if (!pr.ok) throw new Error(pr.erro || "Não consegui preparar o site.");
+  var jwt = pr.jwt, manifest = {}, por = {}, headers = "", redirects = "";
+  var fs = files.filter(function (f) {
+    if (f.path === "_headers") { headers = new TextDecoder().decode(f.data); return false; }
+    if (f.path === "_redirects") { redirects = new TextDecoder().decode(f.data); return false; }
+    return !/^functions\//.test(f.path);
+  });
+  msg("Conferindo arquivos…");
+  for (var k = 0; k < fs.length; k++) { var h = await sbHash(fs[k]); fs[k].hash = h; manifest["/" + fs[k].path] = h; por[h] = fs[k]; }
+  var hashes = Object.keys(por);
+  var fl = await sbApi("faltando", { jwt: jwt, hashes: hashes });
+  if (!fl.ok) throw new Error(fl.erro || "Erro ao conferir arquivos.");
+  var falta = fl.faltando.map(function (h) { return por[h]; }).filter(Boolean), lote = [], tam = 0;
+  async function manda() { if (!lote.length) return; var r = await sbApi("enviar", { jwt: jwt, itens: lote }); if (!r.ok) throw new Error(r.erro || "Erro ao enviar arquivos."); lote = []; tam = 0; }
+  for (var x = 0; x < falta.length; x++) {
+    var f = falta[x], b = f.b64 || await sbB64(f.data);
+    if (tam + b.length > 18000000 && lote.length) await manda();
+    lote.push({ key: f.hash, value: b, metadata: { contentType: SB_TIPOS[sbExt(f.path)] || "application/octet-stream" }, base64: true });
+    tam += b.length; msg("Enviando arquivos " + (x + 1) + " de " + falta.length + "…");
+  }
+  await manda();
+  msg("Publicando…");
+  var pb = await sbApi("publicar", { nome: nome, jwt: jwt, hashes: hashes, manifest: manifest, headers: headers, redirects: redirects });
+  if (!pb.ok) throw new Error(pb.erro || "Erro ao publicar.");
+  for (var t = 0; t < 30; t++) {
+    var st = await sbApi("status?nome=" + nome + "&id=" + pb.id);
+    if (st.ok && st.etapa === "deploy" && st.estado === "success") break;
+    if (st.ok && st.estado === "failure") throw new Error("O Cloudflare recusou a publicação. Tente de novo.");
+    msg("Colocando no ar…"); await new Promise(function (ok) { setTimeout(ok, 2000); });
+  }
+  SB.sites = null;
+  return pb.pages;
+}
 function apEditor(id) {
   var a = id ? (ST.settings.apres || {})[id] : null;
-  AP.ed = { id: id || apMid(), nome: a ? a.nome || "" : "", url: a ? a.url || "" : "", imgs: a && a.imgs ? a.imgs.slice() : [], prev: {}, busy: 0 };
-  var opts = "";
-  if (SB.sites && SB.sites.length) opts = '<option value="">Escolher um site que você subiu</option>' + SB.sites.slice().sort(function (x, y) { return (Date.parse(y.criado || y.quando) || 0) - (Date.parse(x.criado || x.quando) || 0); }).map(function (s) { var u = "https://" + s.pages; return '<option value="' + esc(u) + '"' + (u === AP.ed.url ? " selected" : "") + ">" + esc(s.nome) + "</option>"; }).join("");
+  AP.ed = { id: id || apMid(), nome: a ? a.nome || "" : "", url: a ? a.url || "" : "", imgs: a && a.imgs ? a.imgs.slice() : [], prev: {}, busy: 0, files: null, zip: "" };
+  var inc = a && a.inc ? a.inc : { on: true, t: "O que você recebe", l: AP_INC };
   sheet('<h3>' + (id ? "Editar apresentação" : "Nova apresentação") + '</h3>' +
     '<label class="ap-lb" for="apNome">Nome do cliente</label><input id="apNome" class="sb-in" placeholder="Ex.: Positano Móveis Planejados" value="' + esc(AP.ed.nome) + '">' +
-    '<label class="ap-lb">Site</label>' + (opts ? '<select id="apSel" class="sb-in">' + opts + '</select><p class="ap-or">ou cole o link</p>' : (sbSenha() ? '<p class="ap-or">Carregando seus sites…</p>' : '')) +
-    '<input id="apUrl" class="sb-in" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://nome-do-site.pages.dev" value="' + esc(AP.ed.url) + '">' +
-    '<label class="ap-lb">Imagens para apresentar o valor</label><div class="ap-imgs" id="apImgs"></div>' +
+    '<label class="ap-lb">Site (.zip)</label>' +
+    '<label class="ap-zip" id="apZipL"><input type="file" id="apZip" accept=".zip,application/zip,application/x-zip-compressed" hidden><span class="ap-zi">' + SB_IC.zip + '</span><span class="ap-zt"><b id="apZipN">' + (AP.ed.url ? "Trocar o .zip do site" : "Escolher o .zip do site") + '</b><small id="apZipS">' + (AP.ed.url ? esc(apHost(AP.ed.url)) + " já está no ar" : "O site é publicado sozinho quando você salvar") + '</small></span></label>' +
+    (sbSenha() ? "" : '<input id="apSenha" class="sb-in" type="password" autocomplete="current-password" placeholder="Senha da publicação de sites" style="margin-top:8px">') +
+    '<details class="ap-det"' + (AP.ed.url && !id ? " open" : "") + '><summary>Ou usar um site que já está no ar</summary><input id="apUrl" class="sb-in" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://nome-do-site.pages.dev" value="' + esc(AP.ed.url) + '"></details>' +
+    '<label class="ap-lb"><input type="checkbox" id="apIncOn"' + (inc.on ? " checked" : "") + '> Slide antes do valor</label>' +
+    '<div id="apIncBox"' + (inc.on ? "" : " hidden") + '><input id="apIncT" class="sb-in" placeholder="Título do slide" value="' + esc(inc.t) + '"><textarea id="apIncL" class="sb-in ap-ta" rows="6" placeholder="Um item por linha">' + esc((inc.l || []).join("\n")) + '</textarea><p class="ap-or">Um item por linha. Aparece antes da imagem do valor.</p></div>' +
+    '<label class="ap-lb">Imagens do valor</label><div class="ap-imgs" id="apImgs"></div>' +
     '<label class="btn ap-add"><input type="file" id="apFile" accept="image/*" multiple hidden>+ Adicionar imagem</label>' +
-    '<p class="sb-err" id="apErr"></p>' +
-    '<button class="btn pri big" data-ap="salvar">Salvar apresentação</button>', function () {
+    '<p class="sb-m" id="apMsg"></p><p class="sb-err" id="apErr"></p>' +
+    '<button class="btn pri big" id="apSalvar" data-ap="salvar">Salvar apresentação</button>', function () {
       apImgs();
-      var sel = $("#apSel"); if (sel) sel.onchange = function () { if (this.value) { $("#apUrl").value = this.value; if (!$("#apNome").value.trim()) { var o = this.options[this.selectedIndex].text.replace(/-(demonstracao|demo)$/, "").replace(/-/g, " "); $("#apNome").value = o.replace(/\b\w/g, function (c) { return c.toUpperCase(); }); } } };
       $("#apFile").onchange = function () { apAddFiles(this.files); this.value = ""; };
+      $("#apIncOn").onchange = function () { $("#apIncBox").hidden = !this.checked; };
+      $("#apZip").onchange = async function () {
+        var f = this.files[0]; this.value = ""; if (!f) return;
+        $("#apErr").textContent = "";
+        if (!/\.zip$/i.test(f.name)) { $("#apErr").textContent = "Escolha um arquivo .zip."; return; }
+        try {
+          var fs = await sbUnzip(await f.arrayBuffer());
+          AP.ed.files = fs; AP.ed.zip = f.name;
+          $("#apZipN").textContent = f.name; $("#apZipS").textContent = fs.length + " arquivos · publica quando você salvar"; $("#apZipL").classList.add("ok");
+          if (!$("#apNome").value.trim()) $("#apNome").value = f.name.replace(/\.zip$/i, "").replace(/[-_]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+        } catch (e) { AP.ed.files = null; $("#apErr").textContent = e.message || String(e); }
+      };
       AP.ed.imgs.forEach(function (m) { apGetMedia(m).then(function (r) { if (r.d) { AP.ed.prev[m] = r.d; apImgs(); } }); });
-      if (!opts && sbSenha() && !SB.sites) sbApi("sites").then(function (d) { if (d.ok) { SB.sites = d.sites; if (AP.ed) { var keep = { nome: $("#apNome").value, url: $("#apUrl").value }; var ed = AP.ed; apEditor(id); AP.ed.imgs = ed.imgs; AP.ed.prev = ed.prev; AP.ed.id = ed.id; $("#apNome").value = keep.nome; $("#apUrl").value = keep.url; apImgs(); } } }).catch(function () {});
     });
 }
 function apImgs() {
@@ -966,15 +1023,31 @@ document.addEventListener("click", function (e) {
   }
   if (a === "rmimg") { AP.ed.imgs.splice(+b.dataset.i, 1); apImgs(); return; }
   if (a === "salvar") {
-    var ed = AP.ed; if (!ed) return;
-    var url = $("#apUrl").value.trim(), nome = $("#apNome").value.trim();
+    var ed = AP.ed; if (!ed || ed.saving) return;
+    var nome = $("#apNome").value.trim(), url = ($("#apUrl") ? $("#apUrl").value.trim() : "");
+    var er = $("#apErr"), ms = $("#apMsg"); er.textContent = "";
     if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
-    if (!/^https?:\/\/[^\s.]+\.[^\s]+/i.test(url)) { $("#apErr").textContent = "Escolha um site ou cole o link dele."; return; }
-    if (ed.busy) { $("#apErr").textContent = "Espere a imagem terminar de enviar."; return; }
-    var all2 = Object.assign({}, ST.settings.apres || {});
-    all2[ed.id] = { nome: nome, url: url, imgs: ed.imgs.slice(), t: Date.now() };
-    saveSettings({ apres: all2 }); AP.ed = null; closeSheet(); render();
-    toast("Apresentação salva. Toque em Apresentar para abrir os slides.", 4000);
+    if (ed.busy) { er.textContent = "Espere a imagem terminar de enviar."; return; }
+    if (!ed.files && !/^https?:\/\/[^\s.]+\.[^\s]+/i.test(url)) { er.textContent = "Escolha o .zip do site."; return; }
+    var sn = $("#apSenha"); if (sn) { if (!sn.value.trim()) { er.textContent = "Digite a senha da publicação de sites."; return; } sbSetSenha(sn.value.trim()); }
+    var inc = { on: $("#apIncOn").checked, t: $("#apIncT").value.trim() || "O que você recebe", l: $("#apIncL").value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 12) };
+    ed.saving = true; var bt = $("#apSalvar"); bt.disabled = true;
+    (async function () {
+      try {
+        if (ed.files) {
+          var slug = sbSlug((nome || ed.zip.replace(/\.zip$/i, "")) + (/-demonstracao$/.test(sbSlug(nome || ed.zip)) ? "" : "-demonstracao")).slice(0, 58).replace(/-+$/, "");
+          ms.textContent = "Publicando o site…";
+          url = await apPublish(ed.files, slug, function (t) { ms.textContent = t; });
+        }
+        var all2 = Object.assign({}, ST.settings.apres || {});
+        all2[ed.id] = { nome: nome, url: url, imgs: ed.imgs.slice(), inc: inc, t: Date.now() };
+        saveSettings({ apres: all2 }); AP.ed = null; closeSheet(); render();
+        toast("Apresentação pronta. Toque em Apresentar para abrir os slides.", 4500);
+      } catch (e) {
+        ms.textContent = ""; er.textContent = e.message || String(e); ed.saving = false; bt.disabled = false;
+        if (/senha/i.test(er.textContent)) sbSetSenha("");
+      }
+    })();
   }
 });
 
