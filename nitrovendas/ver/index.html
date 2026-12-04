@@ -22,7 +22,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--bg2);border:1px solid var(--line)}
 .ib svg{width:18px;height:18px}
 .ib:hover{border-color:#3a4352}
-.stage{position:fixed;inset:60px 0 92px;overflow:hidden}
+.stage{position:fixed;inset:60px 0 92px;overflow:hidden;overflow:clip}
 .track{display:flex;height:100%;transition:transform .45s cubic-bezier(.6,.1,.2,1)}
 .slide{flex:0 0 100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:34px 20px 6px;position:relative}
 .lbl{position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mut);display:flex;align-items:center;gap:8px;white-space:nowrap}
@@ -180,6 +180,7 @@ body.max .browser .view{border-radius:0}
     f.style.width = W + "px"; f.style.height = H + "px"; f.style.transform = "scale(" + sc + ")";
   }
   function layout() {
+    var stg = $("#stage"); if (stg) stg.scrollLeft = 0;
     var st = $("#stage"), w = st.clientWidth, h = st.clientHeight;
     var pcW = w < 760 ? 1280 : 1440, pcH = w < 760 ? 800 : 900;
     if (MAX) { var vw = window.innerWidth, vh = window.innerHeight, sc0 = vw / pcW, v0 = $("#pcV"), f0 = $("#pcF"); if (v0 && f0) { v0.style.width = vw + "px"; v0.style.height = vh + "px"; f0.style.width = pcW + "px"; f0.style.height = Math.ceil(vh / sc0) + "px"; f0.style.transform = "scale(" + sc0 + ")"; } }
@@ -213,6 +214,7 @@ body.max .browser .view{border-radius:0}
   $("#stage").addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
   $("#stage").addEventListener("touchend", function (e) { if (sx == null) return; var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 60) go(cur + (dx < 0 ? 1 : -1)); sx = null; });
   window.addEventListener("resize", layout);
+  $("#stage").addEventListener("scroll", function () { if (this.scrollLeft) this.scrollLeft = 0; });
   function setMax(on) {
     MAX = !!on; document.body.classList.toggle("max", MAX); $("#exitmax").hidden = !MAX;
     var d = document;
