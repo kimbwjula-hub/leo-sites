@@ -927,6 +927,7 @@ function apShrink(file) {
 var AP_INC = ["Site profissional pronto e no ar", "Versão para computador e celular", "Botão direto para o seu WhatsApp", "Fotos dos seus trabalhos", "Mapa e endereço da empresa", "Link para colocar no Instagram e no Google"];
 async function apPublish(files, nome, msg) {
   var pr = await sbApi("preparar", { nome: nome });
+  for (var tt = 0; tt < 2 && !pr.ok && pr._st !== 401; tt++) { msg("O Cloudflare demorou, tentando de novo…"); await new Promise(function (ok) { setTimeout(ok, 3000); }); pr = await sbApi("preparar", { nome: nome }); }
   if (pr._st === 401) throw new Error("Senha da publicação errada. Digite de novo.");
   if (!pr.ok) throw new Error(pr.erro || "Não consegui preparar o site.");
   var jwt = pr.jwt, manifest = {}, por = {}, headers = "", redirects = "";

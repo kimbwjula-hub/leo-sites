@@ -36,13 +36,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .cover .url{display:inline-block;margin-top:22px;font-weight:600;font-size:14px;color:var(--tx);background:var(--bg2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;text-decoration:none}
 .cover .go{margin-top:30px;display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 26px;border-radius:999px;background:var(--tx);color:var(--bg);font-weight:700;font-size:16px}
 /* computador */
-.browser{border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 40px 90px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column}
-.bbar{height:38px;flex:none;background:#1C222C;display:flex;align-items:center;gap:7px;padding:0 14px}
+.browser{border-radius:14px;background:#fff;box-shadow:0 40px 90px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column}
+.bbar{height:38px;flex:none;background:#1C222C;border-radius:14px 14px 0 0;display:flex;align-items:center;gap:7px;padding:0 14px}
 .bbar i{width:11px;height:11px;border-radius:50%;background:#3A4250}
 .bbar i:nth-child(1){background:#FF5F57}.bbar i:nth-child(2){background:#FEBC2E}.bbar i:nth-child(3){background:#28C840}
 .bbar span{flex:1;margin:0 40px 0 18px;height:24px;border-radius:7px;background:#0F141B;color:#9AA4B4;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;overflow:hidden}
 .bbar span svg{width:12px;height:12px;flex:none}
 .view{position:relative;overflow:hidden;background:#fff}
+.browser .view{border-radius:0 0 14px 14px}
 .view iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff}
 /* celular */
 .phone{position:relative;border-radius:52px;padding:13px;background:#1A1F27;box-shadow:0 40px 90px -30px rgba(0,0,0,.85),inset 0 0 0 2px #2C333F,0 0 0 1px rgba(255,255,255,.05)}
