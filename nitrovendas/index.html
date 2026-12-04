@@ -273,6 +273,7 @@ body:has(#xpage) .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
   <p>Escolha o nicho que você vai prospectar</p>
   <button class="niche" data-n="estofado"><span><b>Limpeza de estofados</b><small>Sofás, colchões, bancos de carro</small></span><span class="chev">›</span></button>
   <button class="niche" data-n="solar"><span><b>Energia solar</b><small>Instalação e manutenção de placas</small></span><span class="chev">›</span></button>
+  <button class="niche" data-n="marcenaria"><span><b>Marcenaria</b><small>Móveis planejados e sob medida</small></span><span class="chev">›</span></button>
 </div>
 
 <div id="app" hidden>
@@ -626,6 +627,12 @@ function genericPrompt() {
   solar: {
     icon: "☀️", short: "Energia solar", name: "Energia solar", svc: "instalação de energia solar",
     services: "Projeto e instalação de energia solar residencial, comercial e rural, homologação na concessionária, manutenção e limpeza de placas, financiamento",
+    wa_site: "Olá. O site da {{nome}} ficou pronto. Posso te mostrar?",
+    wa_follow: "Oi! Conseguiu ver minha mensagem? O site da {{nome}} está pronto, quero te mostrar."
+  },
+  marcenaria: {
+    icon: "🪚", short: "Marcenaria", name: "Marcenaria e móveis planejados", svc: "móveis planejados",
+    services: "Móveis planejados e sob medida: cozinhas, guarda-roupas, closets, painéis de TV, home office, banheiros, móveis comerciais e projeto 3D",
     wa_site: "Olá. O site da {{nome}} ficou pronto. Posso te mostrar?",
     wa_follow: "Oi! Conseguiu ver minha mensagem? O site da {{nome}} está pronto, quero te mostrar."
   }
@@ -2047,7 +2054,7 @@ $("#setBtn").onclick = function () {
     '<button class="mi" data-s="xp"><i>🔎</i>Prompt de extração (IA)</button>' +
     '<button class="mi" data-s="burn"><i>🔥</i>Números queimados (' + burnCount() + ')</button>' +
     '<button class="mi" data-s="csv"><i>📤</i>Exportar backup (CSV)</button>' +
-    '<button class="mi" data-s="link"><i>🔗</i>Copiar link do site</button>' +
+    '<button class="mi" data-s="link"><i>🔗</i>Copiar link da extensão</button>' +
     '<button class="mi" data-s="niche"><i>' + N().icon + "</i>Trocar nicho</button>" +
     '<button class="mi" data-s="wipe" style="color:var(--red)"><i>🗑️</i>Excluir todas do Funil P1, P2 e P3</button>' +
     '<a class="mi" href="' + AI_URL + '" target="_blank" rel="noopener"><i>✨</i>Abrir AI Studio</a>', function (s) {
@@ -2059,7 +2066,7 @@ $("#setBtn").onclick = function () {
       else if (b.dataset.s === "msgs") msgSheet();
       else if (b.dataset.s === "goal") goalSheet();
       else if (b.dataset.s === "csv") exportCsv();
-      else if (b.dataset.s === "link") { var u = location.origin + "/"; copyText(u); closeSheet(); toast("Link copiado. Qualquer aparelho que abrir vê os mesmos dados.", 5000); }
+      else if (b.dataset.s === "link") { var u = location.origin + "/#k=" + window.NITRO_KEY; copyText(u); closeSheet(); toast("Link copiado. Cole no painel da extensão Nitro Disparo (item 1).", 6000); }
       else if (b.dataset.s === "burn") burnSheet();
       else if (b.dataset.s === "xp") xpSheet();
       else { closeSheet(); $("#nicheBtn").click(); }
