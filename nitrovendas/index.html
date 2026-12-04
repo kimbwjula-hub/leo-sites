@@ -886,10 +886,10 @@ function apLink(id) { return location.origin + "/ver/#" + id; }
 function apHost(u) { try { return new URL(u).host; } catch (e) { return u; } }
 function vApres() {
   var l = apList();
-  var h = '<div class="ap"><div class="ap-hero"><div class="ap-ic">' + AP_IC.play + '</div><div><h3>Visualizador de site</h3><p>Monte a apresentação em slides: o site no computador, no celular e a imagem do valor. Passe para o lado na chamada ou mande o link para o cliente.</p></div><button class="btn pri big" data-ap="novo">Nova apresentação</button></div>';
+  var h = '<div class="ap"><div class="ap-hero"><div class="ap-ic">' + AP_IC.play + '</div><div><h3>Visualizador de site</h3><p>Monte a apresentação em slides: a Nitro, o site no computador e no celular, o que está incluso, o valor e como fechar. Passe para o lado na chamada ou mande o link para o cliente.</p></div><button class="btn pri big" data-ap="novo">Nova apresentação</button></div>';
   if (!l.length) h += '<div class="empty"><p>Nenhuma apresentação ainda. Toque em Nova apresentação, escolha o site e adicione a imagem do valor.</p></div>';
   h += l.map(function (a) {
-    return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url)) + '</b><small>' + esc(apHost(a.url)) + ' · ' + (a.imgs && a.imgs.length ? a.imgs.length + (a.imgs.length === 1 ? " imagem" : " imagens") : "sem imagem") + '</small></div>' +
+    return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url)) + '</b><small>' + esc(apHost(a.url)) + ' · ' + (a.valor ? "R$ " + esc(a.valor) : "sem valor") + '</small></div>' +
       '<div class="ap-b"><button class="btn pri" data-ap="abrir" data-id="' + esc(a.id) + '">' + AP_IC.play + 'Apresentar</button>' +
       '<button class="btn" data-ap="link" data-id="' + esc(a.id) + '">' + AP_IC.link + 'Link do cliente</button>' +
       '<button class="btn" data-ap="editar" data-id="' + esc(a.id) + '">Editar</button>' +
@@ -964,26 +964,27 @@ async function apPublish(files, nome, msg) {
 }
 function apEditor(id) {
   var a = id ? (ST.settings.apres || {})[id] : null;
-  AP.ed = { id: id || apMid(), nome: a ? a.nome || "" : "", url: a ? a.url || "" : "", imgs: a && a.imgs ? a.imgs.slice() : [], pre: a && a.pre ? a.pre.slice() : [], prev: {}, busy: 0, files: null, zip: "" };
-  var inc = a && a.inc ? a.inc : { on: false, t: "O que você recebe", l: AP_INC };
+  AP.ed = { id: id || apMid(), nome: a ? a.nome || "" : "", url: a ? a.url || "" : "", prev: {}, busy: 0, files: null, zip: "" };
+  var cf = ST.settings.apCfg || {};
   sheet('<h3>' + (id ? "Editar apresentação" : "Nova apresentação") + '</h3>' +
     '<label class="ap-lb" for="apNome">Nome do cliente</label><input id="apNome" class="sb-in" placeholder="Ex.: Positano Móveis Planejados" value="' + esc(AP.ed.nome) + '">' +
     '<label class="ap-lb">Site (.zip)</label>' +
     '<label class="ap-zip" id="apZipL"><input type="file" id="apZip" accept=".zip,application/zip,application/x-zip-compressed" hidden><span class="ap-zi">' + SB_IC.zip + '</span><span class="ap-zt"><b id="apZipN">' + (AP.ed.url ? "Trocar o .zip do site" : "Escolher o .zip do site") + '</b><small id="apZipS">' + (AP.ed.url ? esc(apHost(AP.ed.url)) + " já está no ar" : "O site é publicado sozinho quando você salvar") + '</small></span></label>' +
     (sbSenha() ? "" : '<input id="apSenha" class="sb-in" type="password" autocomplete="current-password" placeholder="Senha da publicação de sites" style="margin-top:8px">') +
     '<details class="ap-det"' + (AP.ed.url && !id ? " open" : "") + '><summary>Ou usar um site que já está no ar</summary><input id="apUrl" class="sb-in" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://nome-do-site.pages.dev" value="' + esc(AP.ed.url) + '"></details>' +
-    '<label class="ap-lb">Imagens antes do valor</label><p class="ap-or">Ex.: o que o cliente recebe. Aparecem depois do celular e antes do valor.</p><div class="ap-imgs" id="apPre"></div>' +
-    '<label class="btn ap-add"><input type="file" id="apPreFile" accept="image/*" multiple hidden>+ Adicionar imagem</label>' +
-    '<label class="ap-lb" style="font-weight:500"><input type="checkbox" id="apIncOn"' + (inc.on ? " checked" : "") + '> Usar também um slide de texto</label>' +
-    '<div id="apIncBox"' + (inc.on ? "" : " hidden") + '><input id="apIncT" class="sb-in" placeholder="Título do slide" value="' + esc(inc.t) + '"><textarea id="apIncL" class="sb-in ap-ta" rows="6" placeholder="Um item por linha">' + esc((inc.l || []).join("\n")) + '</textarea><p class="ap-or">Um item por linha. Aparece antes da imagem do valor.</p></div>' +
-    '<label class="ap-lb">Imagens do valor</label><div class="ap-imgs" id="apImgs"></div>' +
-    '<label class="btn ap-add"><input type="file" id="apFile" accept="image/*" multiple hidden>+ Adicionar imagem</label>' +
+    '<label class="ap-lb" for="apValor">Valor do site</label><input id="apValor" class="sb-in" inputmode="decimal" placeholder="Ex.: 497 ou 497,90" value="' + esc(a ? a.valor || "" : "") + '">' +
+    '<label class="ap-lb" for="apCond">Condição</label><input id="apCond" class="sb-in" placeholder="à vista no Pix" value="' + esc(a ? a.cond || "" : "") + '">' +
+    '<input id="apCond2" class="sb-in" style="margin-top:8px" placeholder="Observação (opcional). Ex.: ou 3x de R$ 175 no cartão" value="' + esc(a ? a.cond2 || "" : "") + '">' +
+    '<p class="ap-or">Sem valor, o slide do valor não aparece.</p>' +
+    '<details class="ap-det"><summary>Dados da Nitro (vale para todas)</summary>' +
+      '<label class="ap-lb" for="apAnos">Anos de mercado</label><input id="apAnos" class="sb-in" inputmode="numeric" value="' + esc(cf.anos || "5") + '">' +
+      '<label class="ap-lb" for="apSites">Sites entregues</label><input id="apSites" class="sb-in" inputmode="numeric" value="' + esc(cf.sites || "300") + '">' +
+      '<label class="ap-lb" for="apPix">Chave Pix (aparece no último slide)</label><input id="apPix" class="sb-in" placeholder="Opcional" value="' + esc(cf.pix || "") + '">' +
+      '<input id="apPixNome" class="sb-in" style="margin-top:8px" placeholder="Nome do recebedor (opcional)" value="' + esc(cf.pixNome || "") + '">' +
+      '<label class="ap-lb" for="apWa">WhatsApp do botão final</label><input id="apWa" class="sb-in" inputmode="tel" value="' + esc(cf.wa || "5577998080031") + '">' +
+    '</details>' +
     '<p class="sb-m" id="apMsg"></p><p class="sb-err" id="apErr"></p>' +
     '<button class="btn pri big" id="apSalvar" data-ap="salvar">Salvar apresentação</button>', function () {
-      apImgs();
-      $("#apFile").onchange = function () { apAddFiles(this.files, "imgs"); this.value = ""; };
-      $("#apPreFile").onchange = function () { apAddFiles(this.files, "pre"); this.value = ""; };
-      $("#apIncOn").onchange = function () { $("#apIncBox").hidden = !this.checked; };
       $("#apZip").onchange = async function () {
         var f = this.files[0]; this.value = ""; if (!f) return;
         $("#apErr").textContent = "";
@@ -995,7 +996,6 @@ function apEditor(id) {
           if (!$("#apNome").value.trim()) $("#apNome").value = f.name.replace(/\.zip$/i, "").replace(/[-_]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
         } catch (e) { AP.ed.files = null; $("#apErr").textContent = e.message || String(e); }
       };
-      AP.ed.imgs.concat(AP.ed.pre).forEach(function (m) { apGetMedia(m).then(function (r) { if (r.d) { AP.ed.prev[m] = r.d; apImgs(); } }); });
     });
 }
 function apImgs() {
@@ -1039,7 +1039,9 @@ document.addEventListener("click", function (e) {
     if (ed.busy) { er.textContent = "Espere a imagem terminar de enviar."; return; }
     if (!ed.files && !/^https?:\/\/[^\s.]+\.[^\s]+/i.test(url)) { er.textContent = "Escolha o .zip do site."; return; }
     var sn = $("#apSenha"); if (sn) { if (!sn.value.trim()) { er.textContent = "Digite a senha da publicação de sites."; return; } sbSetSenha(sn.value.trim()); }
-    var inc = { on: $("#apIncOn").checked, t: $("#apIncT").value.trim() || "O que você recebe", l: $("#apIncL").value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 12) };
+    var vv = function (x) { return ($(x) ? $(x).value.trim() : ""); };
+    var valor = vv("#apValor"), cond = vv("#apCond"), cond2 = vv("#apCond2");
+    var cfg = { anos: vv("#apAnos").replace(/\D/g, "") || "5", sites: vv("#apSites").replace(/\D/g, "") || "300", pix: vv("#apPix"), pixNome: vv("#apPixNome"), wa: vv("#apWa").replace(/\D/g, "") || "5577998080031" };
     ed.saving = true; var bt = $("#apSalvar"); bt.disabled = true;
     (async function () {
       try {
@@ -1049,8 +1051,8 @@ document.addEventListener("click", function (e) {
           url = await apPublish(ed.files, slug, function (t) { ms.textContent = t; });
         }
         var all2 = Object.assign({}, ST.settings.apres || {});
-        all2[ed.id] = { nome: nome, url: url, imgs: ed.imgs.slice(), pre: ed.pre.slice(), inc: inc, t: Date.now() };
-        saveSettings({ apres: all2 }); AP.ed = null; closeSheet(); render();
+        all2[ed.id] = { nome: nome, url: url, valor: valor, cond: cond, cond2: cond2, t: Date.now() };
+        saveSettings({ apres: all2, apCfg: cfg }); AP.ed = null; closeSheet(); render();
         toast("Apresentação pronta. Toque em Apresentar para abrir os slides.", 4500);
       } catch (e) {
         ms.textContent = ""; er.textContent = e.message || String(e); ed.saving = false; bt.disabled = false;
