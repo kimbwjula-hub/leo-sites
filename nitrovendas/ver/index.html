@@ -24,7 +24,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ib:hover{border-color:#3a4352}
 .stage{position:fixed;inset:60px 0 92px;overflow:hidden}
 .track{display:flex;height:100%;transition:transform .45s cubic-bezier(.6,.1,.2,1)}
-.slide{flex:0 0 100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 20px;position:relative}
+.slide{flex:0 0 100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:34px 20px 6px;position:relative}
 .lbl{position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mut);display:flex;align-items:center;gap:8px;white-space:nowrap}
 .lbl i{width:6px;height:6px;border-radius:50%;background:var(--acc)}
 /* capa */
@@ -117,7 +117,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       return '<section class="slide"><span class="lbl"><i></i>' + esc(s.t.toUpperCase()) + '</span><img class="pic" data-m="' + esc(s.m) + '" alt="' + esc(s.t) + '"></section>';
     }).join("");
     $("#dots").innerHTML = slides.map(function (s, i) { return '<button data-go="' + i + '" data-s="' + s.s + '"><span>' + esc(s.t) + "</span></button>"; }).join("");
-    ["#msg"].forEach(function (x) { $(x).hidden = true; });
+    $("#msg").style.display = "none";
     ["#top", "#stage", "#bot", "#brand"].forEach(function (x) { $(x).hidden = false; });
     layout(); go(0);
     // imagens
@@ -135,8 +135,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   function layout() {
     var st = $("#stage"), w = st.clientWidth, h = st.clientHeight;
     var pcW = w < 760 ? 1280 : 1440, pcH = w < 760 ? 800 : 900;
-    fit("#pcB", "#pcV", "#pcF", pcW, pcH, w - 40, h - 40, 38);
-    fit("#phB", "#phV", "#phF", 390, 844, w - 40, h - 40, 26);
+    fit("#pcB", "#pcV", "#pcF", pcW, pcH, w - 40, h - 50, 38);
+    fit("#phB", "#phV", "#phF", 390, 844, w - 40, h - 50, 26);
   }
   function loadFrames() {
     var a = $("#pcF"), b = $("#phF");
