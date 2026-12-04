@@ -1444,7 +1444,8 @@ function vSites(o) {
   o = Object.assign({}, o, { making: srt(hojeF(o.making, tS)), sent: srt(hojeF(o.sent, tS)) });
   if (tot) h += hojeBar(tot, hj);
   if (tot && !o.making.length && !o.sent.length) return h + '<div class="empty"><p>Nenhum interessado novo hoje.</p></div>';
-  if (!ST.settings[dlKey()]) h += '<div class="note">Baixe o arquivo do prompt' + (isMarc() ? ' de marcenaria' : '') + ' uma vez.<button class="btn" data-a="dl">Baixar</button></div>';
+  if (isMarc()) { if (!ST.settings.dl_marc || !ST.settings.dl_marc_zip) h += '<div class="note">Kit do site de marcenaria: baixe o prompt e o site-base uma vez.<button class="btn" data-a="dl">Prompt</button><button class="btn" data-a="dlzip">Site-base</button></div>'; }
+  else if (!ST.settings[dlKey()]) h += '<div class="note">Baixe o arquivo do prompt uma vez.<button class="btn" data-a="dl">Baixar</button></div>';
   if (tot > 3) h += '<input class="srch" id="q" type="search" placeholder="Pesquisar nome ou WhatsApp" value="' + esc(ST.q || "") + '">';
   var sq = normKey(ST.q || ""); if (sq) o = Object.assign({}, o, { making: qRank(o.making.filter(function (c) { return qHit(c, sq); }), sq), sent: qRank(o.sent.filter(function (c) { return qHit(c, sq); }), sq) });
   if (!o.making.length && !o.sent.length && sq) return h + '<div class="empty"><p>Ninguém encontrado.</p></div>';
@@ -1576,6 +1577,7 @@ document.addEventListener("click", function (e) {
   if (a === "clip") { readClip(function (t) { var ta = $("#paste", scope); if (t) ta.value = t; else { ta.focus(); toast("Toque e segure no campo e escolha Colar."); } }); return; }
   if (a === "add") { addSheet(); return; }
   if (a === "dl") { downloadPrompt(); return; }
+  if (a === "dlzip") { downloadKit(); return; }
   if (a === "goal") { goalSheet(); return; }
   if (a === "xp") { xpSheet(); return; }
   if (a === "ext") { extSheet(); return; }
@@ -2053,7 +2055,8 @@ function wipeFunil(b) {
 $("#setBtn").onclick = function () {
   sheet("<h3>Ajustes</h3>" +
     '<button class="mi" data-s="ext"><i>📱</i>Painel da extensão do WhatsApp</button>' +
-    '<button class="mi" data-s="dl"><i>📎</i>Baixar arquivo do prompt</button>' +
+    '<button class="mi" data-s="dl"><i>📎</i>Baixar arquivo do prompt' + (isMarc() ? ' de marcenaria' : '') + '</button>' +
+    (isMarc() ? '<button class="mi" data-s="dlzip"><i>📦</i>Baixar site-base de marcenaria (.zip)</button>' : '') +
     '<button class="mi" data-s="msgs"><i>💬</i>Mensagens do WhatsApp</button>' +
     '<button class="mi" data-s="goal"><i>🎯</i>Meta de chamadas por dia</button>' +
     '<button class="mi" data-s="xp"><i>🔎</i>Prompt de extração (IA)</button>' +
@@ -2068,6 +2071,7 @@ $("#setBtn").onclick = function () {
       if (b.dataset.s === "wipe") { wipeFunil(b); return; }
       if (b.dataset.s === "ext") extSheet();
       else if (b.dataset.s === "dl") downloadPrompt();
+      else if (b.dataset.s === "dlzip") downloadKit();
       else if (b.dataset.s === "msgs") msgSheet();
       else if (b.dataset.s === "goal") goalSheet();
       else if (b.dataset.s === "csv") exportCsv();
@@ -2120,6 +2124,12 @@ async function exportCsv() {
     await dl.save({ filename: "nitro-vendas-" + new Date().toISOString().slice(0, 10) + ".csv", data: "\ufeff" + rows.join("\n") });
     closeSheet(); toast(ST.companies.length + " empresas exportadas.");
   } catch (e) { toast("Download cancelado."); }
+}
+function downloadKit() {
+  var a = document.createElement("a"); a.href = "/kits/site-base-marcenaria.zip"; a.download = "site-base-marcenaria.zip";
+  document.body.appendChild(a); a.click(); a.remove();
+  saveSettings({ dl_marc_zip: 1 }); if ($("#sheet").hidden) render();
+  toast("Baixando site-base-marcenaria.zip. Anexe ele na IA junto com o prompt e a logo.", 5000);
 }
 async function downloadPrompt() {
   try {
