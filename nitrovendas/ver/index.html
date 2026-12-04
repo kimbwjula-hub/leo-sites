@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apresentação do site</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0E13;--bg2:#131821;--line:#232A35;--tx:#E8ECF2;--mut:#8C96A6;--acc:#E10613}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.top{position:fixed;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:14px;padding:0 20px;z-index:5;background:linear-gradient(var(--bg) 60%,transparent)}
+.top .who{display:flex;flex-direction:column;min-width:0}
+.top .who b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .who small{font-size:12px;color:var(--mut)}
+.top .sp{flex:1}
+.ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--bg2);border:1px solid var(--line)}
+.ib svg{width:18px;height:18px}
+.ib:hover{border-color:#3a4352}
+.stage{position:fixed;inset:60px 0 92px;overflow:hidden}
+.track{display:flex;height:100%;transition:transform .45s cubic-bezier(.6,.1,.2,1)}
+.slide{flex:0 0 100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 20px;position:relative}
+.lbl{position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mut);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.lbl i{width:6px;height:6px;border-radius:50%;background:var(--acc)}
+/* capa */
+.cover{text-align:center;max-width:760px}
+.cover .tag{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--mut);border:1px solid var(--line);padding:7px 13px;border-radius:999px}
+.cover .tag i{width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.cover h1{font-size:clamp(34px,6.4vw,72px);line-height:1.02;letter-spacing:-.03em;font-weight:800;margin:22px 0 14px}
+.cover p{color:var(--mut);font-size:17px;line-height:1.5}
+.cover .url{display:inline-block;margin-top:22px;font-weight:600;font-size:14px;color:var(--tx);background:var(--bg2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;text-decoration:none}
+.cover .go{margin-top:30px;display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 26px;border-radius:999px;background:var(--tx);color:var(--bg);font-weight:700;font-size:16px}
+/* computador */
+.browser{border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 40px 90px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column}
+.bbar{height:38px;flex:none;background:#1C222C;display:flex;align-items:center;gap:7px;padding:0 14px}
+.bbar i{width:11px;height:11px;border-radius:50%;background:#3A4250}
+.bbar i:nth-child(1){background:#FF5F57}.bbar i:nth-child(2){background:#FEBC2E}.bbar i:nth-child(3){background:#28C840}
+.bbar span{flex:1;margin:0 40px 0 18px;height:24px;border-radius:7px;background:#0F141B;color:#9AA4B4;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;overflow:hidden}
+.bbar span svg{width:12px;height:12px;flex:none}
+.view{position:relative;overflow:hidden;background:#fff}
+.view iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff}
+/* celular */
+.phone{position:relative;border-radius:52px;padding:13px;background:#1A1F27;box-shadow:0 40px 90px -30px rgba(0,0,0,.85),inset 0 0 0 2px #2C333F,0 0 0 1px rgba(255,255,255,.05)}
+.phone .view{border-radius:40px}
+.phone .notch{position:absolute;top:22px;left:50%;width:96px;height:26px;margin-left:-48px;border-radius:20px;background:#000;z-index:2}
+/* imagem */
+.pic{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 40px 90px -30px rgba(0,0,0,.8)}
+/* rodapé */
+.bot{position:fixed;left:0;right:0;bottom:0;height:92px;display:flex;align-items:center;justify-content:center;gap:18px;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.nb{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);border:1px solid var(--line)}
+.nb svg{width:22px;height:22px}
+.nb:disabled{opacity:.3;cursor:default}
+.nb.next{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.dots{display:flex;gap:6px;align-items:center}
+.dots button{height:34px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:600;color:var(--mut);border:1px solid transparent}
+.dots button.on{color:var(--tx);background:var(--bg2);border-color:var(--line)}
+.msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);padding:30px}
+.brand{position:fixed;right:20px;bottom:34px;font-size:11.5px;color:#4D5666;z-index:4}
+@media (max-width:760px){
+  .dots button{padding:0 9px;font-size:12px}
+  .dots button span{display:none}
+  .dots button::before{content:attr(data-s)}
+  .brand{display:none}
+  .top{padding:0 14px}
+  .bot{gap:10px}
+}
+@media (prefers-reduced-motion:reduce){.track{transition:none}}
+</style>
+</head>
+<body>
+<div class="msg" id="msg">Carregando a apresentação…</div>
+<div class="top" id="top" hidden>
+  <div class="who"><b id="tNome"></b><small id="tPasso"></small></div>
+  <span class="sp"></span>
+  <button class="ib" id="fs" title="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+<div class="stage" id="stage" hidden><div class="track" id="track"></div></div>
+<div class="bot" id="bot" hidden>
+  <button class="nb" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <div class="dots" id="dots"></div>
+  <button class="nb next" id="next" aria-label="Próximo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+</div>
+<div class="brand" id="brand" hidden>Apresentação · Agência Nitro</div>
+<script>
+(function () {
+  var KEY = "publico0000000000000000000000000";
+  var $ = function (s) { return document.querySelector(s); };
+  var id = (location.hash.replace("#", "") || new URLSearchParams(location.search).get("id") || "").trim();
+  function api(p) { return fetch("/api/" + p, { headers: { "x-key": KEY }, cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function fail(t) { $("#msg").textContent = t; }
+  if (!/^[a-z0-9]{4,40}$/.test(id)) { fail("Link de apresentação inválido."); return; }
+  var LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  var A, slides = [], cur = 0, frames = [];
+  api("main").then(function (m) {
+    A = m && m.apres && m.apres[id];
+    if (!A || !A.url) { fail("Essa apresentação não existe mais."); return; }
+    build();
+  }).catch(function () { fail("Não consegui carregar a apresentação. Confira a internet e tente de novo."); });
+
+  function host(u) { try { return new URL(u).host; } catch (e) { return u; } }
+  function build() {
+    document.title = (A.nome ? A.nome + " · " : "") + "Apresentação do site";
+    $("#tNome").textContent = A.nome || host(A.url);
+    slides = [{ k: "capa", t: "Capa", s: "1" }, { k: "pc", t: "Computador", s: "2" }, { k: "cel", t: "Celular", s: "3" }];
+    (A.imgs || []).forEach(function (m, i) { slides.push({ k: "img", m: m, t: (A.imgs.length > 1 ? "Valor " + (i + 1) : "Valor"), s: String(4 + i) }); });
+    var tr = $("#track");
+    tr.innerHTML = slides.map(function (s, i) {
+      if (s.k === "capa") return '<section class="slide"><div class="cover"><span class="tag"><i></i>Apresentação do site</span><h1>' + esc(A.titulo || ("Site da " + (A.nome || host(A.url)))) + '</h1><p>Veja como o site fica no computador e no celular, do jeito que o cliente vai ver.</p><a class="url" href="' + esc(A.url) + '" target="_blank" rel="noopener">' + esc(host(A.url)) + '</a><br><button class="go" data-go="1">Começar<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div></section>';
+      if (s.k === "pc") return '<section class="slide"><span class="lbl"><i></i>VERSÃO COMPUTADOR</span><div class="browser" id="pcB"><div class="bbar"><i></i><i></i><i></i><span>' + LOCK + esc(host(A.url)) + '</span></div><div class="view" id="pcV"><iframe id="pcF" title="Site no computador" loading="lazy"></iframe></div></div></section>';
+      if (s.k === "cel") return '<section class="slide"><span class="lbl"><i></i>VERSÃO CELULAR</span><div class="phone" id="phB"><span class="notch"></span><div class="view" id="phV"><iframe id="phF" title="Site no celular" loading="lazy"></iframe></div></div></section>';
+      return '<section class="slide"><span class="lbl"><i></i>' + esc(s.t.toUpperCase()) + '</span><img class="pic" data-m="' + esc(s.m) + '" alt="' + esc(s.t) + '"></section>';
+    }).join("");
+    $("#dots").innerHTML = slides.map(function (s, i) { return '<button data-go="' + i + '" data-s="' + s.s + '"><span>' + esc(s.t) + "</span></button>"; }).join("");
+    ["#msg"].forEach(function (x) { $(x).hidden = true; });
+    ["#top", "#stage", "#bot", "#brand"].forEach(function (x) { $(x).hidden = false; });
+    layout(); go(0);
+    // imagens
+    slides.forEach(function (s) {
+      if (s.k !== "img") return;
+      api("media/" + s.m).then(function (r) { var im = document.querySelector('img[data-m="' + s.m + '"]'); if (im && r.d) im.src = r.d; }).catch(function () {});
+    });
+  }
+  function fit(boxSel, viewSel, frameSel, W, H, maxW, maxH, extraH) {
+    var sc = Math.min(maxW / W, (maxH - extraH) / H, 1);
+    var v = $(viewSel), f = $(frameSel); if (!v || !f) return;
+    v.style.width = Math.round(W * sc) + "px"; v.style.height = Math.round(H * sc) + "px";
+    f.style.width = W + "px"; f.style.height = H + "px"; f.style.transform = "scale(" + sc + ")";
+  }
+  function layout() {
+    var st = $("#stage"), w = st.clientWidth, h = st.clientHeight;
+    var pcW = w < 760 ? 1280 : 1440, pcH = w < 760 ? 800 : 900;
+    fit("#pcB", "#pcV", "#pcF", pcW, pcH, w - 40, h - 40, 38);
+    fit("#phB", "#phV", "#phF", 390, 844, w - 40, h - 40, 26);
+  }
+  function loadFrames() {
+    var a = $("#pcF"), b = $("#phF");
+    if (a && !a.src) a.src = A.url;
+    if (b && !b.src) b.src = A.url;
+  }
+  function go(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    $("#track").style.transform = "translateX(" + (-100 * cur) + "%)";
+    document.querySelectorAll("#dots button").forEach(function (b, k) { b.classList.toggle("on", k === cur); });
+    $("#prev").disabled = cur === 0; $("#next").disabled = cur === slides.length - 1;
+    $("#tPasso").textContent = (cur + 1) + " de " + slides.length + " · " + slides[cur].t;
+    if (cur >= 1 || slides.length) loadFrames();
+  }
+  document.addEventListener("click", function (e) { var g = e.target.closest("[data-go]"); if (g) go(+g.dataset.go); });
+  $("#prev").onclick = function () { go(cur - 1); };
+  $("#next").onclick = function () { go(cur + 1); };
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); go(cur + 1); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(cur - 1); }
+  });
+  var sx = null;
+  $("#stage").addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
+  $("#stage").addEventListener("touchend", function (e) { if (sx == null) return; var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 60) go(cur + (dx < 0 ? 1 : -1)); sx = null; });
+  window.addEventListener("resize", layout);
+  $("#fs").onclick = function () { var d = document; if (!d.fullscreenElement) (d.documentElement.requestFullscreen || function () {}).call(d.documentElement); else d.exitFullscreen(); };
+})();
+</script>
+</body>
+</html>
