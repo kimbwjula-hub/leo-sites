@@ -164,7 +164,7 @@ body.max .browser .view{border-radius:0}
       var sx0 = 0, w0 = 0, on = false;
       rz.addEventListener("pointerdown", function (e) { on = true; sx0 = e.clientX; w0 = $("#pcV").clientWidth; rz.setPointerCapture(e.pointerId); $("#shield").style.display = "block"; document.body.style.cursor = "ew-resize"; e.preventDefault(); });
       rz.addEventListener("pointermove", function (e) { if (!on) return; UW = w0 + (e.clientX - sx0) * 2; layout(); });
-      rz.addEventListener("pointerup", function () { on = false; $("#shield").style.display = ""; document.body.style.cursor = ""; try { localStorage.setItem("ver_uw", String(Math.round(UW))); } catch (e) {} });
+      rz.addEventListener("pointerup", function () { if (!on) return; on = false; $("#shield").style.display = ""; document.body.style.cursor = ""; try { localStorage.setItem("ver_uw", String(Math.round(UW))); } catch (e) {} });
       rz.addEventListener("dblclick", function () { UW = 0; try { localStorage.removeItem("ver_uw"); } catch (e) {} layout(); });
     }
     // imagens
