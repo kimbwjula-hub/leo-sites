@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Site grátis para sua empresa · Agência Nitro</title>
 <meta name="description" content="Criação de site profissional grátis. Você paga só a hospedagem com domínio: R$ 29,90 por mês, com suporte incluso.">
 <meta name="theme-color" content="#ffffff">
@@ -51,7 +51,7 @@ section{padding:clamp(64px,9vw,112px) 0}
 .bar b{color:#fff;background:var(--red);border-radius:6px;padding:1px 7px;margin:0 2px}
 
 /* topo */
-header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+header{background:#fff;border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;justify-content:space-between;height:68px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:750;font-size:18px}
 .brand img{width:38px;height:38px}
@@ -103,6 +103,7 @@ header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.92);backdro
   .hero h1{font-size:40px;margin:14px 0 14px}
   .price{display:grid;grid-template-columns:1fr;gap:2px;background:var(--mist);border-radius:16px;padding:14px 16px;margin-bottom:18px;font-size:15px}
   .price strong{font-size:30px}
+  .media{display:none}
   .cta-row{gap:6px}
   .cta-row .btn-red{width:100%;min-height:60px;font-size:19px}
   .cta-row .btn-line{width:100%;border:0;min-height:44px;padding:8px;font-size:16px;color:var(--ink2);background:transparent}
@@ -243,7 +244,7 @@ details p{color:var(--ink2);padding:0 0 22px;max-width:66ch}
 .final .safe{justify-content:center;color:#ffe3e3}.final .safe svg{color:#fff}
 .vagas{display:inline-block;background:rgba(0,0,0,.18);border-radius:999px;padding:7px 16px;font-weight:650;font-size:15px;margin-bottom:22px}
 
-footer{background:var(--ink);color:#9a9ca4;font-size:14px;padding:36px 0 110px}
+footer{background:var(--ink);color:#9a9ca4;font-size:14px;padding:32px 0}
 footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
 footer .brand{color:#fff}
 footer nav{display:flex;gap:20px;flex-wrap:wrap}
@@ -264,7 +265,8 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
 
 /* formulário */
 .sheet{position:fixed;inset:0;z-index:100;background:rgba(14,15,18,.55);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .2s}
-.sheet.on{opacity:1;pointer-events:auto}
+.sheet{visibility:hidden}.sheet.on{opacity:1;pointer-events:auto;visibility:visible}
+html,body{overflow-x:clip}
 .box{background:#fff;border-radius:24px;width:100%;max-width:520px;max-height:calc(100% - 10px);overflow:auto;padding:30px 28px 26px;position:relative;transform:translateY(16px);transition:transform .25s}
 .sheet.on .box{transform:none}
 .x{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:12px;border:0;background:var(--mist);cursor:pointer;display:grid;place-items:center;color:var(--ink)}
@@ -292,7 +294,10 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
   .quem .logo{width:64px;height:64px}
   .quem .wrap>div{display:contents}
   .quem h2{font-size:26px;margin:0}
-  .quem .lead,.quem .nums,.quem .links{grid-column:1/-1}
+  .quem .lead,.quem .nums{grid-column:1/-1}
+  .inc{grid-template-columns:1fr 1fr}
+  .inc div{display:flex;flex-direction:column;gap:8px;padding:18px 14px}
+  .inc svg{margin:0}
 }
 </style>
 </head>
@@ -322,7 +327,6 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
       <a href="#como">Como funciona</a>
       <a href="#modelos">Modelos</a>
       <a href="#duvidas">Dúvidas</a>
-      <a class="btn btn-line js-wa" href="#" aria-label="Falar no WhatsApp"><svg class="ico" style="color:var(--wa)"><use href="#i-wa"/></svg><span>Falar no WhatsApp</span></a>
     </nav>
   </div>
 </header>
@@ -466,10 +470,6 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
         <div><b>+5</b><span>anos no mercado</span></div>
         <div><b>+300</b><span>sites entregues</span></div>
       </div>
-      <div class="links">
-        <a class="btn btn-line" href="https://www.instagram.com/agencia.nitro/" target="_blank" rel="noopener">Ver nosso Instagram</a>
-        <a class="btn btn-wa js-wa" href="#"><svg class="ico"><use href="#i-wa"/></svg>Tirar dúvida no WhatsApp</a>
-      </div>
     </div>
   </div>
 </section>
@@ -504,17 +504,11 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
 <footer>
   <div class="wrap">
     <a class="brand" href="#topo"><img src="img/nitro.png" alt="" width="32" height="32">Agência Nitro</a>
-    <nav aria-label="Rodapé"><a href="#como">Como funciona</a><a href="#modelos">Modelos</a><a href="#duvidas">Dúvidas</a><a class="js-wa" href="#">WhatsApp</a><a href="https://www.instagram.com/agencia.nitro/" target="_blank" rel="noopener">Instagram</a></nav>
+    <nav aria-label="Rodapé"><a href="#como">Como funciona</a><a href="#modelos">Modelos</a><a href="#duvidas">Dúvidas</a></nav>
     <span>© <span class="js-ano">2026</span> Agência Nitro</span>
   </div>
 </footer>
 
-<div class="dock js-dock" aria-hidden="true">
-  <div class="p"><b>R$ 29,90/mês</b>Criação grátis</div>
-  <a class="btn btn-wa wa js-wa" href="#" aria-label="Falar no WhatsApp" tabindex="-1"><svg class="ico" style="width:24px;height:24px"><use href="#i-wa"/></svg></a>
-  <button class="btn btn-red js-go" type="button" tabindex="-1">Quero meu site</button>
-</div>
-<a class="fwa js-wa" href="#" aria-label="Falar no WhatsApp"><svg><use href="#i-wa"/></svg></a>
 
 <div class="sheet js-sheet" role="dialog" aria-modal="true" aria-labelledby="t-form" aria-hidden="true">
   <form class="box js-form" novalidate>
@@ -593,10 +587,6 @@ var CFG = {
     $(".js-assistir").href="#modelos"; $(".js-assistir").lastChild.textContent="Ver modelos";
   }
 
-  /* barra fixa no celular */
-  var dock=$(".js-dock"),heroBtn=$(".hero .js-go"),fim=$(".final");
-  function dk(){var a=heroBtn.getBoundingClientRect().bottom<0,b=fim.getBoundingClientRect().top<innerHeight;var on=a&&!b&&!$(".js-sheet").classList.contains("on");dock.classList.toggle("on",on);dock.setAttribute("aria-hidden",on?"false":"true");$$("a,button",dock).forEach(function(x){x.tabIndex=on?0:-1})}
-  addEventListener("scroll",dk,{passive:true});dk();
 
   /* formulário */
   var sheet=$(".js-sheet"),form=$(".js-form"),box=$(".js-ramos"),outro=$(".js-outro"),emp=$("#f-emp"),wa=$("#f-wa"),ramo=l("nitro-ramo"),last=null;
@@ -605,7 +595,7 @@ var CFG = {
   function mask(v){v=v.replace(/\D/g,"").slice(0,11);if(v.length>10)return"("+v.slice(0,2)+") "+v.slice(2,7)+"-"+v.slice(7);if(v.length>6)return"("+v.slice(0,2)+") "+v.slice(2,6)+"-"+v.slice(6);if(v.length>2)return"("+v.slice(0,2)+") "+v.slice(2);return v}
   wa.addEventListener("input",function(){wa.value=mask(wa.value);wa.classList.remove("err");$(".js-e-wa").classList.remove("on")});
   emp.addEventListener("input",function(){emp.classList.remove("err");$(".js-e-emp").classList.remove("on")});
-  function abrir(){last=document.activeElement;dock.classList.remove("on");sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);setTimeout(function(){(ramo?(emp.value?wa:emp):$("button",box)).focus()},250)}
+  function abrir(){last=document.activeElement;sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);setTimeout(function(){(ramo?(emp.value?wa:emp):$("button",box)).focus()},250)}
   function fechar(){sheet.classList.remove("on");sheet.setAttribute("aria-hidden","true");document.body.style.overflow="";if(last)last.focus()}
   $$(".js-go").forEach(function(b){b.addEventListener("click",abrir)});
   $(".js-x").addEventListener("click",fechar);
