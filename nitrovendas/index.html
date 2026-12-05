@@ -889,7 +889,7 @@ function vApres() {
   var h = '<div class="ap"><div class="ap-hero"><div class="ap-ic">' + AP_IC.play + '</div><div><h3>Visualizador de site</h3><p>Monte a apresentação em slides: a Nitro, o site no computador e no celular, o que está incluso, o valor e como fechar. Passe para o lado na chamada ou mande o link para o cliente.</p></div><button class="btn pri big" data-ap="novo">Nova apresentação</button></div>';
   if (!l.length) h += '<div class="empty"><p>Nenhuma apresentação ainda. Toque em Nova apresentação, escolha o site e adicione a imagem do valor.</p></div>';
   h += l.map(function (a) {
-    return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url || "")) + '</b><small>' + (a.pk ? "Site do zip" : esc(apHost(a.url))) + ' · ' + (a.valor ? "R$ " + esc(a.valor) : "sem valor") + '</small></div>' +
+    return '<div class="ap-card"><div class="ap-t"><b>' + esc(a.nome || apHost(a.url || "")) + '</b><small>' + (a.pk ? "Site do zip" : esc(apHost(a.url))) + ' · ' + (a.valor ? "R$ " + esc(a.valor) + (a.mensal ? " + R$ " + esc(a.mensal) + "/mês" : "") : "sem valor") + '</small></div>' +
       '<div class="ap-b"><button class="btn pri" data-ap="abrir" data-id="' + esc(a.id) + '">' + AP_IC.play + 'Apresentar</button>' +
       '<button class="btn" data-ap="link" data-id="' + esc(a.id) + '">' + AP_IC.link + 'Link do cliente</button>' +
       '<button class="btn" data-ap="editar" data-id="' + esc(a.id) + '">Editar</button>' +
@@ -999,7 +999,8 @@ function apEditor(id) {
     '<label class="ap-lb" for="apValor">Valor do site</label><input id="apValor" class="sb-in" inputmode="decimal" placeholder="Ex.: 497 ou 497,90" value="' + esc(a ? a.valor || "" : "") + '">' +
     '<label class="ap-lb" for="apCond">Condição</label><input id="apCond" class="sb-in" placeholder="à vista no Pix" value="' + esc(a ? a.cond || "" : "") + '">' +
     '<input id="apCond2" class="sb-in" style="margin-top:8px" placeholder="Observação (opcional). Ex.: ou 3x de R$ 175 no cartão" value="' + esc(a ? a.cond2 || "" : "") + '">' +
-    '<p class="ap-or">Sem valor, o slide do valor não aparece.</p>' +
+    '<label class="ap-lb" for="apMensal">Hospedagem mensal (opcional)</label><input id="apMensal" class="sb-in" inputmode="decimal" placeholder="Ex.: 29,90. Em branco = hospedagem anual inclusa" value="' + esc(a ? a.mensal || "" : "") + '">' +
+    '<p class="ap-or">O domínio é sempre anual e incluso. Sem valor, o slide do valor não aparece.</p>' +
     '<details class="ap-det"><summary>Dados da Nitro (vale para todas)</summary>' +
       '<label class="ap-lb" for="apAnos">Anos de mercado</label><input id="apAnos" class="sb-in" inputmode="numeric" value="' + esc(cf.anos || "5") + '">' +
       '<label class="ap-lb" for="apSites">Sites entregues</label><input id="apSites" class="sb-in" inputmode="numeric" value="' + esc(cf.sites || "300") + '">' +
@@ -1063,7 +1064,7 @@ document.addEventListener("click", function (e) {
     if (ed.busy) { er.textContent = "Espere a imagem terminar de enviar."; return; }
     if (!ed.files && !ed.pk && !/^https?:\/\/[^\s.]+\.[^\s]+/i.test(url)) { er.textContent = "Escolha o .zip do site."; return; }
     var vv = function (x) { return ($(x) ? $(x).value.trim() : ""); };
-    var valor = vv("#apValor"), cond = vv("#apCond"), cond2 = vv("#apCond2");
+    var valor = vv("#apValor"), cond = vv("#apCond"), cond2 = vv("#apCond2"), mensal = vv("#apMensal");
     var cfg = { anos: vv("#apAnos").replace(/\D/g, "") || "5", sites: vv("#apSites").replace(/\D/g, "") || "300", pix: vv("#apPix"), pixNome: vv("#apPixNome"), wa: vv("#apWa").replace(/\D/g, "") || "5577998080031" };
     ed.saving = true; var bt = $("#apSalvar"); bt.disabled = true;
     (async function () {
@@ -1071,7 +1072,7 @@ document.addEventListener("click", function (e) {
         var pk = ed.pk;
         if (ed.files) { ms.textContent = "Preparando o site…"; pk = await apPack(ed.files, function (t) { ms.textContent = t; }); url = ""; }
         var all2 = Object.assign({}, ST.settings.apres || {});
-        all2[ed.id] = { nome: nome, url: url, pk: pk || null, valor: valor, cond: cond, cond2: cond2, t: Date.now() };
+        all2[ed.id] = { nome: nome, url: url, pk: pk || null, valor: valor, cond: cond, cond2: cond2, mensal: mensal, t: Date.now() };
         saveSettings({ apres: all2, apCfg: cfg }); AP.ed = null; closeSheet(); render();
         toast("Apresentação pronta. Toque em Apresentar para abrir os slides.", 4500);
       } catch (e) {

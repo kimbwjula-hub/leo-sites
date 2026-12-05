@@ -112,6 +112,9 @@ h1,h2,h3{font-family:var(--disp);letter-spacing:-.02em}
 .amt .v{font-size:clamp(72px,10vw,124px);font-weight:900;letter-spacing:-.04em}
 .amt .c{font-size:36px;font-weight:800;margin-top:12px}
 .cond{margin-top:14px;font-size:17px;font-weight:600}
+.card .tg.tm{color:#FFD9DC;background:rgba(225,6,19,.28)}
+.mens{margin-top:16px;display:inline-flex;align-items:center;gap:10px;align-self:flex-start;padding:10px 16px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:16px;font-weight:600}
+.mens b{font:800 20px var(--disp)}
 .cond2{margin-top:6px;color:#C99BA0;font-size:14.5px}
 .pbox .seal{margin-top:auto;padding-top:28px;display:flex;align-items:center;gap:10px;color:#F1C4C8;font-size:13.5px}
 .pbox .seal img{width:28px;height:28px;border-radius:50%}
@@ -268,7 +271,8 @@ body.max .browser .view{border-radius:0}
     var nome = A.nome || (A.url ? host(A.url) : "seu site"), anos = C.anos || "5", sites = C.sites || "300", wa = String(C.wa || "5577998080031").replace(/\D/g, "");
     document.title = nome + " · Apresentação Agência Nitro";
     $("#tNome").textContent = nome;
-    var pr = money(A.valor);
+    var pr = money(A.valor), mm = money(A.mensal);
+    var mTxt = mm ? "R$ " + mm.i + (mm.c !== "00" ? "," + mm.c : "") : "";
     slides = [{ k: "sobre", t: "Agência Nitro" }, { k: "pc", t: "Computador" }, { k: "cel", t: "Celular" }, { k: "inc", t: "Incluso" }];
     if (pr) slides.push({ k: "valor", t: "Investimento" });
     slides.push({ k: "fim", t: "Como funciona" });
@@ -286,20 +290,20 @@ body.max .browser .view{border-radius:0}
       if (s.k === "pc") return '<section class="slide pcs" id="pcS"><span class="lbl"><i></i>VERSÃO COMPUTADOR</span><div class="browser" id="pcB"><div class="bbar"><i></i><i></i><i></i><span>' + I.lock + esc(A.pk ? dominio(nome) : host(A.url)) + '</span><button class="mx" id="mx" title="Preencher a tela toda">' + I.mx + 'Tela inteira</button></div><div class="view" id="pcV"><iframe id="pcF" title="Site no computador"></iframe><div class="shield" id="shield"></div></div><button class="rz" id="rz" aria-label="Arraste para aumentar ou diminuir"><i></i></button></div></section>';
       if (s.k === "cel") return '<section class="slide cels"><span class="lbl"><i></i>VERSÃO CELULAR</span><div class="celwrap"><div class="phone" id="phB"><span class="notch"></span><div class="view" id="phV"><iframe id="phF" title="Site no celular"></iframe></div></div>' +
         '<div class="side"><span class="kick rv"><i></i>No celular</span><h3 class="rv d1">É assim que o cliente vai ver.</h3><p class="rv d2">A maioria das pessoas pesquisa pelo celular. O site abre rápido e leva direto para o seu WhatsApp.</p><ul><li class="rv d3"><span>' + I.ck + '</span>Abre rápido</li><li class="rv d4"><span>' + I.ck + '</span>Botão do WhatsApp sempre à mão</li><li class="rv d5"><span>' + I.ck + '</span>Fácil de ler e de navegar</li></ul></div></div></section>';
-      if (s.k === "inc") return '<section class="slide"><div class="inc"><span class="kick rv"><i></i>Sem custo extra</span><h2 class="rv d1">Tudo isso já está <em>incluso</em>.</h2><p class="sub rv d2">Você não precisa se preocupar com nada técnico.</p>' +
+      if (s.k === "inc") return '<section class="slide"><div class="inc"><span class="kick rv"><i></i>' + (mm ? "O que está incluso" : "Sem custo extra") + '</span>' + (mm ? '<h2 class="rv d1">Domínio e suporte <em>inclusos</em>.</h2><p class="sub rv d2">A hospedagem fica em ' + mTxt + ' por mês.</p>' : '<h2 class="rv d1">Tudo isso já está <em>incluso</em>.</h2><p class="sub rv d2">Você não precisa se preocupar com nada técnico.</p>') + '' +
         '<div class="cards">' +
           '<div class="card rv d3"><span class="tg">Incluso</span><div class="ic">' + I.sup + '</div><h3>Suporte Nitro</h3><p>Ajustes e dúvidas resolvidos com a nossa equipe, direto pelo WhatsApp.</p></div>' +
-          '<div class="card rv d4"><span class="tg">Incluso</span><div class="ic">' + I.host + '</div><h3>Hospedagem anual</h3><p>Seu site no ar, rápido e seguro, durante 12 meses.</p></div>' +
+          '<div class="card rv d4">' + (mm ? '<span class="tg tm">' + mTxt + '/mês</span>' : '<span class="tg">Incluso</span>') + '<div class="ic">' + I.host + '</div><h3>' + (mm ? "Hospedagem mensal" : "Hospedagem anual") + '</h3><p>' + (mm ? "Seu site no ar, rápido e seguro, com a mensalidade de " + mTxt + "." : "Seu site no ar, rápido e seguro, durante 12 meses.") + '</p></div>' +
           '<div class="card rv d5"><span class="tg">Incluso</span><div class="ic">' + I.dom + '</div><h3>Domínio anual</h3><p>Seu endereço próprio na internet, com o nome da sua empresa, por 12 meses.</p></div>' +
         '</div><div class="extras rv d6"><span>' + I.ck + 'Versão computador e celular</span><span>' + I.ck + 'Botão do WhatsApp</span><span>' + I.ck + 'Publicação feita por nós</span></div></div></section>';
       if (s.k === "valor") return '<section class="slide"><div class="price">' +
         '<div class="pbox rv"><span class="for2">Site da ' + esc(nome) + '</span><h2>Investimento para colocar seu site no ar</h2>' +
           '<div class="amt"><span class="cur">R$</span><span class="v">' + pr.i + '</span>' + (pr.c !== "00" ? '<span class="c">,' + pr.c + '</span>' : "") + '</div>' +
-          '<div class="cond">' + esc(cond) + '</div>' + (cond2 ? '<div class="cond2">' + esc(cond2) + '</div>' : "") +
+          '<div class="cond">' + esc(cond) + '</div>' + (cond2 ? '<div class="cond2">' + esc(cond2) + '</div>' : "") + (mm ? '<div class="mens"><span>+ hospedagem mensal</span><b>' + mTxt + '/mês</b></div>' : "") +
           '<div class="seal"><img src="nitro.png" alt="">Agência Nitro · +' + esc(sites) + ' sites entregues</div></div>' +
         '<div class="plist rv d2"><h3>O que você leva</h3><ul>' +
           '<li><span>' + I.ck + '</span>Site profissional pronto</li>' +
-          '<li><span>' + I.ck + '</span>Hospedagem<small>12 meses</small></li>' +
+          '<li><span>' + I.ck + '</span>' + (mm ? "Hospedagem mensal" : "Hospedagem") + '<small>' + (mm ? mTxt + "/mês" : "12 meses") + '</small></li>' +
           '<li><span>' + I.ck + '</span>Domínio próprio<small>12 meses</small></li>' +
           '<li><span>' + I.ck + '</span>Suporte Nitro</li>' +
           '<li><span>' + I.ck + '</span>Publicação feita por nós</li>' +
@@ -311,7 +315,7 @@ body.max .browser .view{border-radius:0}
         '<div class="resumo rv d3">' +
           '<div><small>Projeto</small><b>Site da ' + esc(nome) + '</b></div>' +
           (pr ? '<div><small>Investimento</small><b>R$ ' + pr.i + (pr.c !== "00" ? "," + pr.c : "") + '</b><span>' + esc(cond) + '</span></div>' : "") +
-          '<div><small>Incluso</small><b>Hospedagem e domínio</b><span>12 meses + Suporte Nitro</span></div>' +
+          (mm ? '<div><small>Hospedagem</small><b>' + mTxt + ' por mês</b><span>mensalidade</span></div>' : "") + '<div><small>Incluso</small><b>' + (mm ? "Domínio e suporte" : "Hospedagem e domínio") + '</b><span>' + (mm ? "Domínio por 12 meses + Suporte Nitro" : "12 meses + Suporte Nitro") + '</span></div>' +
         '</div>' +
         (C.pix ? '<div class="pix rv d4"><div><small>Chave Pix' + (C.pixNome ? " · " + esc(C.pixNome) : "") + '</small><b id="pixK">' + esc(C.pix) + '</b></div><button id="pixC">Copiar</button></div>' : "") +
         '<p class="fnote rv d5">Assim que o Pix for confirmado, publicamos o seu site.</p>' +
