@@ -102,7 +102,13 @@ header{background:#fff;border-bottom:1px solid var(--line)}
 .vbox video{width:100%;height:100%;object-fit:cover;display:block}
 .vplay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.45));color:#fff;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:17px}
 .vplay span:first-child{width:78px;height:78px;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:0 0 0 10px rgba(227,2,18,.25)}
-.vbox.on .vplay{display:none}
+.vbox.on .vplay,.vbox.on .vposter{display:none}
+.vposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vyt{position:absolute;left:0;right:0;top:-60px;bottom:-60px;visibility:hidden}
+.vbox.on .vyt{visibility:visible}
+.vyt iframe{width:100%;height:100%;border:0;pointer-events:none}
+.vtap{position:absolute;inset:0;border:0;background:transparent;cursor:pointer;display:none}
+.vbox.on .vtap{display:block}
 .vbox{--ar:16/9}
 .vcap{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--mute);font-size:14px;margin-top:12px}
 .fan{position:relative;height:560px}
@@ -370,10 +376,12 @@ fbq('init','1223785003307852');fbq('track','PageView');
     <h1>Seu site profissional com <em>criação grátis.</em></h1>
     <p class="price"><span>Você só paga hospedagem com domínio</span><strong>R$ 29,90 por mês</strong><span>com suporte incluído.</span></p>
     <div class="media" id="video">
-      <button class="pv js-play" type="button" aria-label="Assistir ao vídeo de 1 minuto">
-        <span class="pv-img"><img src="vsl.jpg" alt="" width="320" height="180" loading="eager"><span class="pv-btn"><svg class="ico"><use href="#i-play"/></svg></span></span>
-        <span class="pv-txt"><b>Veja em 1 minuto</b><span>Sites reais entregues, quanto custa e como garantir a sua vaga.</span></span>
-      </button>
+      <div class="vbox js-vbox">
+        <div class="vyt"><div id="ytp"></div></div>
+        <img class="vposter" src="vsl.jpg" alt="" width="1280" height="720">
+        <button class="vplay js-play" type="button" aria-label="Assistir ao vídeo"><span><svg class="ico" style="width:30px;height:30px;margin-left:4px"><use href="#i-play"/></svg></span><span>Veja em 1 minuto como funciona</span></button>
+        <button class="vtap js-vtap" type="button" aria-label="Pausar ou continuar"></button>
+      </div>
     </div>
     <div class="cta-row">
       <button class="btn btn-red js-go" type="button">Quero meu site grátis</button>
@@ -564,7 +572,6 @@ fbq('init','1223785003307852');fbq('track','PageView');
   </form>
 </div>
 
-<div class="vm js-vm" aria-hidden="true"><div class="vm-box"><div class="vm-yt"><div id="ytp"></div></div><button class="vm-tap js-vtap" type="button" aria-label="Pausar ou continuar"></button><button class="vm-x js-vx" type="button" aria-label="Fechar vídeo">&times;</button><div class="vm-cta"><button class="btn btn-red js-go js-vgo" type="button">Quero meu site grátis</button></div></div></div>
 <script>
 /* ===== CONFIGURAÇÃO (é só trocar aqui) ===== */
 var CFG = {
@@ -588,23 +595,21 @@ var CFG = {
   /* rastreio (mesmo painel da página atual) */
   var did=l("nitro-id"); if(!did){did=Date.now().toString(36)+Math.random().toString(36).slice(2,10);g("nitro-id",did)}
   var feito={};
-  var FBE={play:["ViewContent",{content_name:"VSL"}],click:["InitiateCheckout",{value:29.90,currency:"BRL"}],form:["Lead",{value:29.90,currency:"BRL"}]};
+  var FBE={play:["ViewContent",{content_name:"VSL"}],click:["CliqueBotao",{}],form:["Lead",{value:29.90,currency:"BRL"}]};
   function track(e,extra,once){
     if(location.protocol==="file:")return; if(once&&feito[e])return; feito[e]=1;
-    try{if(window.fbq&&FBE[e])fbq("track",FBE[e][0],Object.assign({},FBE[e][1],e==="form"&&extra?{content_category:extra.nicho}:{}))}catch(x){}
+    try{if(window.fbq&&FBE[e])fbq(FBE[e][0]==="CliqueBotao"?"trackCustom":"track",FBE[e][0],Object.assign({},FBE[e][1],e==="form"&&extra?{content_category:extra.nicho}:{}))}catch(x){}
     var b=JSON.stringify(Object.assign({id:did,e:e},extra||{}));
     try{if(navigator.sendBeacon&&navigator.sendBeacon("/api/t",new Blob([b],{type:"application/json"})))return}catch(x){}
     try{fetch("/api/t",{method:"POST",body:b,headers:{"content-type":"application/json"},keepalive:true})}catch(x){}
   }
   track("visit");
 
-  /* vídeo (YouTube sem cara de YouTube: sem controles, sem logo, toque pausa) */
-  var vm=$(".js-vm"),yt=null,ytReady=false,wantPlay=false,tick=null;
-  function fechaVideo(){vm.classList.remove("on","end");vm.setAttribute("aria-hidden","true");document.body.style.overflow="";try{yt&&yt.pauseVideo()}catch(x){}}
+  /* vídeo grande na página (YouTube sem interface: sem controles, sem logo; toque pausa/continua) */
+  var vbox=$(".js-vbox"),yt=null,ytReady=false,wantPlay=false,tick=null;
   function abreVideo(){
-    vm.classList.remove("end");vm.classList.add("on");vm.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
-    track("play",null,true); wantPlay=true;
-    if(yt&&ytReady){try{yt.seekTo(0);yt.playVideo()}catch(x){}return}
+    vbox.classList.add("on"); track("play",null,true); wantPlay=true;
+    if(yt&&ytReady){try{yt.playVideo()}catch(x){}return}
     if(window.YT&&YT.Player){criaYT();return}
     var t=document.createElement("script");t.src="https://www.youtube.com/iframe_api";document.head.appendChild(t);
     window.onYouTubeIframeAPIReady=criaYT;
@@ -612,19 +617,15 @@ var CFG = {
   function criaYT(){
     if(yt)return;
     yt=new YT.Player("ytp",{host:"https://www.youtube-nocookie.com",videoId:CFG.yt,width:"100%",height:"100%",
-      playerVars:{controls:0,modestbranding:1,rel:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,showinfo:0,cc_load_policy:0,autoplay:1},
+      playerVars:{controls:0,modestbranding:1,rel:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,cc_load_policy:0,autoplay:1},
       events:{onReady:function(){ytReady=true;if(wantPlay)try{yt.playVideo()}catch(x){}},
         onStateChange:function(e){
           if(e.data===1&&!tick)tick=setInterval(function(){try{var d=yt.getDuration();if(d&&yt.getCurrentTime()/d>=.5){track("meio",null,true);clearInterval(tick)}}catch(x){}},1000);
-          if(e.data===0){track("fim",null,true);vm.classList.add("end")}
+          if(e.data===0){track("fim",null,true);vbox.classList.remove("on");try{yt.seekTo(0);yt.pauseVideo()}catch(x){}}
         }}});
   }
   $(".js-play").addEventListener("click",abreVideo);
-  $(".js-vx").addEventListener("click",fechaVideo);
-  $(".js-vgo").addEventListener("click",fechaVideo);
   $(".js-vtap").addEventListener("click",function(){if(!yt||!ytReady)return;try{yt.getPlayerState()===1?yt.pauseVideo():yt.playVideo()}catch(x){}});
-  vm.addEventListener("click",function(e){if(e.target===vm)fechaVideo()});
-  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&vm.classList.contains("on"))fechaVideo()});
 
   /* formulário */
   var sheet=$(".js-sheet"),form=$(".js-form"),ramoI=$("#f-ramo"),wa=$("#f-wa"),last=null;
@@ -632,7 +633,7 @@ var CFG = {
   function mask(v){v=v.replace(/\D/g,"").slice(0,11);if(v.length>10)return"("+v.slice(0,2)+") "+v.slice(2,7)+"-"+v.slice(7);if(v.length>6)return"("+v.slice(0,2)+") "+v.slice(2,6)+"-"+v.slice(6);if(v.length>2)return"("+v.slice(0,2)+") "+v.slice(2);return v}
   wa.addEventListener("input",function(){wa.value=mask(wa.value);wa.classList.remove("err");$(".js-e-wa").classList.remove("on")});
   ramoI.addEventListener("input",function(){ramoI.classList.remove("err");$(".js-e-ramo").classList.remove("on")});
-  function abrir(){fechaVideo();last=document.activeElement;sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);if(!matchMedia("(pointer:coarse)").matches)setTimeout(function(){(ramoI.value?wa:ramoI).focus()},250)}
+  function abrir(){last=document.activeElement;sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);if(!matchMedia("(pointer:coarse)").matches)setTimeout(function(){(ramoI.value?wa:ramoI).focus()},250)}
   var vv=window.visualViewport;
   function ajusta(){document.documentElement.style.setProperty("--vh",(vv?vv.height:innerHeight)+"px");if(vv)sheet.style.top=vv.offsetTop+"px"}
   if(vv){vv.addEventListener("resize",ajusta);vv.addEventListener("scroll",ajusta)} ajusta();
