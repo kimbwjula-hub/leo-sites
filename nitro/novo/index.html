@@ -96,6 +96,23 @@ header{background:#fff;border-bottom:1px solid var(--line)}
 .vm-x{position:absolute;top:10px;right:10px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2}
 .vm-cta{position:absolute;left:0;right:0;bottom:0;display:none;padding:14px;background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0));justify-content:center;z-index:2}
 .vm.end .vm-cta{display:flex}
+/* vídeo com contorno vermelho */
+.vbox{border:2px solid var(--red)}
+/* depoimentos e garantia */
+.rail-dep{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 4px 14px;margin-top:22px;-webkit-overflow-scrolling:touch}
+.rail-dep figure{flex:none;width:min(260px,72vw);scroll-snap-align:center;border-radius:16px;overflow:hidden;background:#0b141a;box-shadow:0 14px 34px -18px rgba(22,23,27,.5)}
+.rail-dep img{display:block;width:100%;height:auto}
+.gar{background:var(--mist)}
+.gar-box{display:flex;gap:16px;align-items:flex-start;background:#fff;border:2px solid var(--red);border-radius:18px;padding:22px;max-width:720px;margin:0 auto}
+.gar-box svg{color:var(--red)}
+.gar-box h2{font-size:clamp(24px,4vw,32px);margin:0 0 8px}
+.gar .after{margin-top:22px;text-align:center}
+/* formulário no topo (teclado nunca cobre o botão) */
+.sheet{align-items:flex-start!important;padding:10px!important}
+.box{max-height:none!important;border-radius:20px!important;padding:18px 16px 16px!important;width:min(460px,100%)}
+@media (max-width:560px){.sheet{padding:0!important}.box{border-radius:0 0 22px 22px!important;width:100%;padding:16px 16px 14px!important}}
+.box h3{margin-right:46px}
+.aviso{margin:12px 0 0;font-size:14px;line-height:1.4;color:var(--mute);text-align:center}
 /* vídeo ou vitrine */
 .media{position:relative}
 .vbox{position:relative;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#16171b,#2a0c10);box-shadow:0 30px 60px -30px rgba(22,23,27,.45);aspect-ratio:var(--ar,16/9)}
@@ -346,6 +363,7 @@ fbq('init','1223785003307852');fbq('track','PageView');
   <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5 5.2-1.36A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3.08.8.82-3-.2-.31a8.2 8.2 0 1 1 6.96 3.84zm4.5-6.14c-.25-.12-1.46-.72-1.68-.8-.23-.08-.39-.12-.56.12-.16.25-.64.8-.78.97-.15.16-.29.18-.54.06a6.7 6.7 0 0 1-3.32-2.9c-.25-.43.25-.4.71-1.33.08-.16.04-.3-.02-.42l-.76-1.83c-.2-.48-.4-.41-.56-.42h-.47a.9.9 0 0 0-.66.31 2.77 2.77 0 0 0-.86 2.06 4.8 4.8 0 0 0 1 2.56 11 11 0 0 0 4.2 3.7c1.56.68 2.18.73 2.96.62.48-.07 1.46-.6 1.67-1.18.2-.58.2-1.08.14-1.18-.06-.1-.22-.17-.47-.29z"/></symbol>
   <symbol id="i-ok" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></g></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3zM8.5 12l2.5 2.5L16 9.5"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-dev" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.5" y="4" width="14" height="10.5" rx="1.5"/><path d="M6 18h7"/><rect x="15.5" y="8" width="6" height="12" rx="1.5"/></g></symbol>
@@ -395,46 +413,6 @@ fbq('init','1223785003307852');fbq('track','PageView');
   </div>
 </section>
 
-<section class="conta" aria-labelledby="t-conta">
-  <div class="wrap">
-    <div>
-      <h2 id="t-conta">A conta é simples.</h2>
-      <p class="lead" style="margin-top:16px">A criação do site sai de graça. Você paga só a hospedagem com domínio, e o nosso suporte já vem junto.</p>
-      <ul>
-        <li><svg class="ico"><use href="#i-ok"/></svg><span>Sem taxa de criação e sem valor de entrada.</span></li>
-        <li><svg class="ico"><use href="#i-ok"/></svg><span>Domínio próprio, hospedagem e suporte no mesmo valor.</span></li>
-        <li><svg class="ico"><use href="#i-ok"/></svg><span>Precisou mudar algo? É só chamar no WhatsApp.</span></li>
-      </ul>
-      <div class="after l"><button class="btn btn-red js-go" type="button">Quero meu site grátis</button></div>
-    </div>
-    <div class="nota" aria-label="Resumo do valor">
-      <h3><span>Seu site profissional</span><span>Agência Nitro</span></h3>
-      <div class="lin"><span>Criação do site</span><span><s>R$ 300</s><span class="zero">grátis</span></span></div>
-      <div class="lin"><span>Hospedagem e domínio</span><span>incluso</span></div>
-      <div class="lin"><span>Suporte e alterações pelo WhatsApp</span><span>incluso</span></div>
-      <div class="tot"><div>Você paga</div><div><strong>R$ 29,90</strong><small>/mês</small></div></div>
-    </div>
-  </div>
-</section>
-
-<section id="como" aria-labelledby="t-como">
-  <div class="wrap">
-    <div class="center">
-      <h2 id="t-como">Como funciona</h2>
-      <p class="lead">Do clique ao site no ar, sem complicação. Você não precisa entender nada de site.</p>
-    </div>
-    <div class="steps">
-      <div class="step"><h3>Escolha o seu ramo</h3><p>Clique no botão, diga o tipo do seu negócio e deixe o seu WhatsApp.</p></div>
-      <div class="step"><h3>Garanta a sua vaga</h3><p>Pague R$ 29,90, o primeiro mês da hospedagem. A hospedagem vale por 1 mês a partir do pagamento.</p></div>
-      <div class="step"><h3>A gente te chama</h3><p>Em poucos minutos nossa equipe te chama no WhatsApp para pegar sua logo, fotos e informações.</p></div>
-      <div class="step"><h3>Seu site no ar</h3><p>A gente cria o seu site, te mostra e coloca no ar com o seu domínio.</p></div>
-    </div>
-    <div class="after">
-      <button class="btn btn-red js-go" type="button">Quero meu site grátis</button>
-    </div>
-  </div>
-</section>
-
 <section class="modelos" id="modelos" aria-labelledby="t-mod">
   <div class="wrap">
     <div class="center">
@@ -458,7 +436,73 @@ fbq('init','1223785003307852');fbq('track','PageView');
     <p class="note">Esses são modelos para mostrar o estilo. O seu site é feito com a sua logo, as suas fotos e as informações da sua empresa.</p>
   </div>
 </section>
-
+<section class="dep" id="depoimentos" aria-labelledby="t-dep">
+  <div class="wrap">
+    <div class="center">
+      <h2 id="t-dep">Quem já fez, aprovou.</h2>
+      <p class="lead big">Conversas reais com clientes que receberam o site.</p>
+    </div>
+    <div class="rail rail-dep">
+      <figure><img src="img/dep_bolos.webp" alt="Conversa com a dona da Bolos da Lúcia" width="520" height="947" loading="lazy" decoding="async"></figure>
+      <figure><img src="img/dep_norte.webp" alt="Conversa com o dono da Norte Clima" width="520" height="947" loading="lazy" decoding="async"></figure>
+      <figure><img src="img/dep_oficina.webp" alt="Conversa com o dono da Oficina Eixo 9" width="520" height="947" loading="lazy" decoding="async"></figure>
+      <figure><img src="img/dep_studio.webp" alt="Conversa com a dona do Studio Linha Leve" width="520" height="947" loading="lazy" decoding="async"></figure>
+      <figure><img src="img/dep_petvila.webp" alt="Conversa com a dona da Pet Vila" width="520" height="947" loading="lazy" decoding="async"></figure>
+    </div>
+    <p class="swipe">Arraste para o lado para ver mais</p>
+    <div class="after"><button class="btn btn-red js-go" type="button">Quero o meu site grátis</button></div>
+  </div>
+</section>
+<section class="conta" aria-labelledby="t-conta">
+  <div class="wrap">
+    <div>
+      <h2 id="t-conta">A conta é simples.</h2>
+      <p class="lead" style="margin-top:16px">A criação do site sai de graça. Você paga só a hospedagem com domínio, e o nosso suporte já vem junto.</p>
+      <ul>
+        <li><svg class="ico"><use href="#i-ok"/></svg><span>Sem taxa de criação e sem valor de entrada.</span></li>
+        <li><svg class="ico"><use href="#i-ok"/></svg><span>Domínio próprio, hospedagem e suporte no mesmo valor.</span></li>
+        <li><svg class="ico"><use href="#i-ok"/></svg><span>Precisou mudar algo? É só chamar no WhatsApp.</span></li>
+      </ul>
+      <div class="after l"><button class="btn btn-red js-go" type="button">Quero meu site grátis</button></div>
+    </div>
+    <div class="nota" aria-label="Resumo do valor">
+      <h3><span>Seu site profissional</span><span>Agência Nitro</span></h3>
+      <div class="lin"><span>Criação do site</span><span><s>R$ 300</s><span class="zero">grátis</span></span></div>
+      <div class="lin"><span>Hospedagem e domínio</span><span>incluso</span></div>
+      <div class="lin"><span>Suporte e alterações pelo WhatsApp</span><span>incluso</span></div>
+      <div class="tot"><div>Você paga</div><div><strong>R$ 29,90</strong><small>/mês</small></div></div>
+    </div>
+  </div>
+</section>
+<section id="como" aria-labelledby="t-como">
+  <div class="wrap">
+    <div class="center">
+      <h2 id="t-como">Como funciona</h2>
+      <p class="lead">Do clique ao site no ar, sem complicação. Você não precisa entender nada de site.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><h3>Escolha o seu ramo</h3><p>Clique no botão, diga o tipo do seu negócio e siga para o pagamento.</p></div>
+      <div class="step"><h3>Garanta a sua vaga</h3><p>Pague R$ 29,90, o primeiro mês da hospedagem. A hospedagem vale por 1 mês a partir do pagamento.</p></div>
+      <div class="step"><h3>A gente te chama</h3><p>Em até 5 minutos nossa equipe te chama para pegar sua logo, fotos e informações.</p></div>
+      <div class="step"><h3>Seu site no ar</h3><p>A gente cria o seu site, te mostra e coloca no ar com o seu domínio.</p></div>
+    </div>
+    <div class="after">
+      <button class="btn btn-red js-go" type="button">Quero meu site grátis</button>
+    </div>
+  </div>
+</section>
+<section class="gar" id="garantia" aria-labelledby="t-gar">
+  <div class="wrap">
+    <div class="gar-box">
+      <svg class="ico" style="width:46px;height:46px;flex:none"><use href="#i-shield"/></svg>
+      <div>
+        <h2 id="t-gar">Garantia de reembolso</h2>
+        <p class="lead">Se você receber o site e não gostar, é só avisar a gente. Devolvemos o valor que você pagou. Sem burocracia e sem pegadinha.</p>
+      </div>
+    </div>
+    <div class="after"><button class="btn btn-red js-go" type="button">Quero o meu site grátis</button></div>
+  </div>
+</section>
 <section aria-labelledby="t-inc">
   <div class="wrap">
     <div class="center">
@@ -478,7 +522,6 @@ fbq('init','1223785003307852');fbq('track','PageView');
     <div class="after"><button class="btn btn-red js-go" type="button">Quero meu site grátis</button></div>
   </div>
 </section>
-
 <section class="porque" aria-labelledby="t-pq">
   <div class="wrap">
     <div>
@@ -494,7 +537,6 @@ fbq('init','1223785003307852');fbq('track','PageView');
     </div>
   </div>
 </section>
-
 <section class="quem" aria-labelledby="t-quem">
   <div class="wrap">
     <img class="logo" src="img/nitro.png" alt="Logo da Agência Nitro" width="150" height="150" loading="lazy">
@@ -509,7 +551,6 @@ fbq('init','1223785003307852');fbq('track','PageView');
     </div>
   </div>
 </section>
-
 <section id="duvidas" style="background:var(--mist)" aria-labelledby="t-duv">
   <div class="wrap">
     <div class="center"><h2 id="t-duv">Dúvidas</h2></div>
@@ -531,7 +572,6 @@ fbq('init','1223785003307852');fbq('track','PageView');
     </div>
   </div>
 </section>
-
 <section class="final" aria-labelledby="t-fim">
   <div class="wrap">
     <span class="vagas">Restam <span class="js-vagas">25</span> vagas nesta ação</span>
@@ -556,19 +596,12 @@ fbq('init','1223785003307852');fbq('track','PageView');
   <form class="box js-form" novalidate>
     <button class="x js-x" type="button" aria-label="Fechar"><svg class="ico"><use href="#i-x"/></svg></button>
     <h3 id="t-form">Garanta seu site grátis</h3>
-    <p class="sub">Leva 1 minuto. Depois do pagamento, a gente te chama no WhatsApp.</p>
-
-    <label class="lab" for="f-ramo" style="margin-top:0">Qual é o ramo do seu negócio?</label>
-    <input class="inp" id="f-ramo" type="text" autocomplete="off" maxlength="60" placeholder="Ex.: barbearia, clínica, oficina">
+    <label class="lab" for="f-ramo" style="margin-top:12px">Qual é o ramo do seu negócio?</label>
+    <input class="inp" id="f-ramo" type="text" autocomplete="off" maxlength="60" placeholder="Ex.: barbearia, clínica, oficina" enterkeyhint="go">
     <p class="msgerr js-e-ramo">Digite o ramo do seu negócio.</p>
-
-    <label class="lab" for="f-wa">Seu WhatsApp</label>
-    <input class="inp" id="f-wa" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(00) 00000-0000" maxlength="16">
-    <p class="msgerr js-e-wa">Digite o WhatsApp com DDD.</p>
-
+    <button class="btn btn-red js-enviar" type="submit" style="margin-top:12px">Continuar para o pagamento</button>
     <p class="resumo"><span>Criação <b class="g">grátis</b> + 1º mês de hospedagem</span><b>R$ 29,90</b></p>
-    <button class="btn btn-red js-enviar" type="submit">Continuar para o pagamento</button>
-    <p class="safe"><svg class="ico"><use href="#i-lock"/></svg>Seus dados ficam só com a Agência Nitro.</p>
+    <p class="aviso">Depois do pagamento, nossa equipe entra em contato em até 5 minutos para pedir as informações do seu site.</p>
   </form>
 </div>
 
@@ -628,35 +661,31 @@ var CFG = {
   $(".js-vtap").addEventListener("click",function(){if(!yt||!ytReady)return;try{yt.getPlayerState()===1?yt.pauseVideo():yt.playVideo()}catch(x){}});
 
   /* formulário */
-  var sheet=$(".js-sheet"),form=$(".js-form"),ramoI=$("#f-ramo"),wa=$("#f-wa"),last=null;
-  ramoI.value=l("nitro-ramo"); wa.value=l("nitro-wa");
-  function mask(v){v=v.replace(/\D/g,"").slice(0,11);if(v.length>10)return"("+v.slice(0,2)+") "+v.slice(2,7)+"-"+v.slice(7);if(v.length>6)return"("+v.slice(0,2)+") "+v.slice(2,6)+"-"+v.slice(6);if(v.length>2)return"("+v.slice(0,2)+") "+v.slice(2);return v}
-  wa.addEventListener("input",function(){wa.value=mask(wa.value);wa.classList.remove("err");$(".js-e-wa").classList.remove("on")});
+  var sheet=$(".js-sheet"),form=$(".js-form"),ramoI=$("#f-ramo"),last=null;
+  ramoI.value=l("nitro-ramo");
   ramoI.addEventListener("input",function(){ramoI.classList.remove("err");$(".js-e-ramo").classList.remove("on")});
-  function abrir(){last=document.activeElement;sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);if(!matchMedia("(pointer:coarse)").matches)setTimeout(function(){(ramoI.value?wa:ramoI).focus()},250)}
+  function abrir(){last=document.activeElement;sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);if(!matchMedia("(pointer:coarse)").matches)setTimeout(function(){ramoI.focus()},250)}
   var vv=window.visualViewport;
   function ajusta(){document.documentElement.style.setProperty("--vh",(vv?vv.height:innerHeight)+"px");if(vv)sheet.style.top=vv.offsetTop+"px"}
   if(vv){vv.addEventListener("resize",ajusta);vv.addEventListener("scroll",ajusta)} ajusta();
-  [ramoI,wa].forEach(function(i){i.addEventListener("focus",function(){setTimeout(function(){i.scrollIntoView({block:"center",behavior:"smooth"})},300)})});
-  function fechar(){sheet.classList.remove("on");sheet.setAttribute("aria-hidden","true");document.body.style.overflow="";if(last)last.focus()}
+    function fechar(){sheet.classList.remove("on");sheet.setAttribute("aria-hidden","true");document.body.style.overflow="";if(last)last.focus()}
   $$(".js-go").forEach(function(b){b.addEventListener("click",abrir)});
   $(".js-x").addEventListener("click",fechar);
   sheet.addEventListener("click",function(e){if(e.target===sheet)fechar()});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&sheet.classList.contains("on"))fechar()});
   form.addEventListener("submit",function(e){
     e.preventDefault();
-    var r=ramoI.value.trim(), w=wa.value.replace(/\D/g,""), ok=true, first=null;
+    var r=ramoI.value.trim(), ok=true, first=null;
     if(r.length<2){ramoI.classList.add("err");$(".js-e-ramo").classList.add("on");ok=false;first=ramoI}
-    if(w.length<10){wa.classList.add("err");$(".js-e-wa").classList.add("on");ok=false;first=first||wa}
     if(!ok){first.focus();return}
-    g("nitro-ramo",r);g("nitro-wa",wa.value);
-    track("form",{nome:wa.value.slice(0,60),wa:w,nicho:r});
+    g("nitro-ramo",r);
+    track("form",{nicho:r});
     var bt=$(".js-enviar");bt.disabled=true;bt.textContent="Abrindo o pagamento...";
     var url;
     if(CFG.checkout){
-      url=CFG.checkout+(CFG.checkout.indexOf("?")<0?"?":"&")+"ramo="+encodeURIComponent(r)+"&whatsapp="+w;
+      url=CFG.checkout+(CFG.checkout.indexOf("?")<0?"?":"&")+"ramo="+encodeURIComponent(r);
     } else {
-      var m="Oi! Quero garantir minha vaga do site grátis.\nRamo: "+r+"\nWhatsApp: "+wa.value;
+      var m="Oi! Quero garantir minha vaga do site grátis.\nRamo: "+r;
       url="https://wa.me/"+CFG.whatsapp+"?text="+encodeURIComponent(m);
     }
     setTimeout(function(){location.href=url},350);

@@ -46,7 +46,7 @@ function load(){
   }).catch(function(){ $("login").hidden = false; $("app").hidden = true; $("err").textContent = pw ? "Senha incorreta." : ""; try{localStorage.removeItem("nitro-pw")}catch(e){}; });
 }
 function loadLeads(){ fetch("/api/leads", { headers: { "x-admin-pass": pw } }).then(function(r){ return r.json(); }).then(function(d){
-  $("ld").innerHTML = "<tr><th>Quando</th><th>WhatsApp</th><th>Ramo</th><th>Cidade</th><th>Aparelho</th></tr>" + ((d.leads||[]).map(function(x){ return "<tr><td>" + dt(x.ts) + "</td><td><a href='https://wa.me/55" + esc(String(x.whatsapp).replace(/^55/,"")) + "' target='_blank' style='color:#16a34a;font-weight:700'>" + esc(x.whatsapp) + "</a></td><td>" + esc(x.ramo) + "</td><td>" + esc(x.city) + (x.region ? " · " + esc(x.region) : "") + "</td><td>" + esc(x.device) + "</td></tr>"; }).join("") || "<tr><td colspan=5>Ninguém preencheu ainda.</td></tr>");
+  $("ld").innerHTML = "<tr><th>Quando</th><th>Ramo</th><th>Cidade</th><th>Aparelho</th></tr>" + ((d.leads||[]).map(function(x){ return "<tr><td>" + dt(x.ts) + "</td><td><b>" + esc(x.ramo) + "</b></td><td>" + esc(x.city) + (x.region ? " · " + esc(x.region) : "") + "</td><td>" + esc(x.device) + "</td></tr>"; }).join("") || "<tr><td colspan=4>Ninguém preencheu ainda.</td></tr>");
 }).catch(function(){}); }
 $("csv").onclick = function(){ fetch("/api/leads?csv=1", { headers: { "x-admin-pass": pw } }).then(function(r){ return r.blob(); }).then(function(b){ var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "leads-site-gratis.csv"; a.click(); }); };
 $("ent").onclick = function(){ pw = $("pw").value; load(); loadLeads(); };
