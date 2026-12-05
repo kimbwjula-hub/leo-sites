@@ -108,10 +108,14 @@ header{background:#fff;border-bottom:1px solid var(--line)}
 .gar-box h2{font-size:clamp(24px,4vw,32px);margin:0 0 8px}
 .gar .after{margin-top:22px;text-align:center}
 /* formulário no topo (teclado nunca cobre o botão) */
-.sheet{align-items:flex-start!important;padding:10px!important}
-.box{max-height:none!important;border-radius:20px!important;padding:18px 16px 16px!important;width:min(460px,100%)}
-@media (max-width:560px){.sheet{padding:0!important}.box{border-radius:0 0 22px 22px!important;width:100%;padding:16px 16px 14px!important}}
-.box h3{margin-right:46px}
+.sheet{align-items:center!important;justify-content:center!important;padding:0!important;background:#fff!important}
+.box{max-height:100%!important;height:100%;width:100%!important;max-width:none!important;border-radius:0!important;padding:20px 22px calc(20px + env(safe-area-inset-bottom))!important;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:auto}
+.box>*{width:100%;max-width:520px;margin-left:auto;margin-right:auto}
+.box h3{font-size:30px!important;line-height:1.1;text-align:center;margin:0 auto 6px!important;padding-right:0!important}
+.box .lab{font-size:18px;text-align:center;margin:14px auto 12px!important}
+.box .inp{font-size:19px;padding:18px 18px;border-width:2px;text-align:center}
+.box .js-enviar{font-size:21px!important;min-height:66px;padding:18px 16px!important;margin-top:16px!important;border-radius:16px;box-shadow:0 10px 26px rgba(229,38,38,.35)}
+.box .x{position:absolute;top:14px;right:14px;margin:0;width:auto}
 .aviso{margin:12px 0 0;font-size:14px;line-height:1.4;color:var(--mute);text-align:center}
 /* vídeo ou vitrine */
 .media{position:relative}
