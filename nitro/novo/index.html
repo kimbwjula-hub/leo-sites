@@ -96,7 +96,46 @@ header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.92);backdro
   .fan .ph{width:170px}.fan .ph:nth-child(2){width:190px;margin-left:-95px}
 }
 @media (max-width:560px){
-  .cta-row .btn{width:100%}
+  body{font-size:16px}
+  section{padding:56px 0}
+  .wrap{padding:0 18px}
+  .hero{padding:24px 0 44px}
+  .hero h1{font-size:40px;margin:14px 0 14px}
+  .price{display:grid;grid-template-columns:1fr;gap:2px;background:var(--mist);border-radius:16px;padding:14px 16px;margin-bottom:18px;font-size:15px}
+  .price strong{font-size:30px}
+  .cta-row{gap:6px}
+  .cta-row .btn-red{width:100%;min-height:60px;font-size:19px}
+  .cta-row .btn-line{width:100%;border:0;min-height:44px;padding:8px;font-size:16px;color:var(--ink2);background:transparent}
+  .safe{justify-content:center;margin-top:6px;font-size:13.5px}
+  .trust{margin-top:22px;padding-top:18px}
+  h2{font-size:30px}
+  .lead{font-size:16.5px}
+  .nota{padding:22px 20px 20px}
+  .nota h3{font-size:13.5px}
+  .lin{font-size:15px;padding:13px 0}
+  .tot strong{font-size:34px}
+  .steps{margin-top:30px;gap:10px}
+  .step h3{font-size:18px}.step p{font-size:15px}
+  .rail{margin-top:30px}
+  .after .btn{width:100%}
+  .inc{grid-template-columns:1fr 1fr;margin-top:30px}
+  .inc div{display:flex;flex-direction:column;gap:8px;padding:18px 14px}
+  .inc svg{margin:0;width:24px;height:24px}
+  .inc h3{font-size:15.5px;margin:0;line-height:1.2}
+  .inc p{display:none}
+  .quem .wrap{grid-template-columns:64px 1fr;gap:16px;align-items:start}
+  .quem .logo{width:64px;height:64px;margin-top:2px}
+  .quem h2{font-size:26px}
+  .quem .lead,.quem .nums,.quem .links{grid-column:1/-1}
+  .quem .wrap>div{display:contents}
+  .quem .lead{margin-top:0!important}
+  .nums{margin-top:4px;gap:28px}.nums b{font-size:34px}
+  .links{margin-top:6px}.links .btn{width:100%}
+  summary{font-size:16.5px;padding:18px 0}
+  .final .btn{width:100%}
+  .final h2{font-size:30px}
+  .box h3{font-size:24px}
+
   .trust{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
   .trust b{font-size:19px}
   .trust div{font-size:13px}
@@ -248,6 +287,13 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
 .box .btn{width:100%}
 .box .safe{justify-content:center;text-align:center}
 @media (max-width:560px){.sheet{align-items:flex-end;padding:0}.box{border-radius:24px 24px 0 0;max-height:94%;padding:26px 20px calc(20px + env(safe-area-inset-bottom))}}
+@media (max-width:560px){
+  .quem .wrap{display:grid;grid-template-columns:64px 1fr;gap:14px 16px;align-items:center}
+  .quem .logo{width:64px;height:64px}
+  .quem .wrap>div{display:contents}
+  .quem h2{font-size:26px;margin:0}
+  .quem .lead,.quem .nums,.quem .links{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -371,6 +417,7 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
       <figure><div class="ph"><img src="img/ex_advocacia.jpg" alt="Modelo de site para escritório de advocacia" loading="lazy" width="270" height="540"></div><figcaption>Advocacia<span>Contato com o escritório</span></figcaption></figure>
     </div>
     <p class="swipe">Arraste para o lado para ver mais</p>
+    <div class="after"><button class="btn btn-red js-go" type="button">Quero o meu site grátis</button></div>
     <p class="note">Esses são modelos para mostrar o estilo. O seu site é feito com a sua logo, as suas fotos e as informações da sua empresa.</p>
   </div>
 </section>
@@ -548,7 +595,7 @@ var CFG = {
 
   /* barra fixa no celular */
   var dock=$(".js-dock"),heroBtn=$(".hero .js-go"),fim=$(".final");
-  function dk(){var a=heroBtn.getBoundingClientRect().bottom<0,b=fim.getBoundingClientRect().top<innerHeight;var on=a&&!b;dock.classList.toggle("on",on);dock.setAttribute("aria-hidden",on?"false":"true");$$("a,button",dock).forEach(function(x){x.tabIndex=on?0:-1})}
+  function dk(){var a=heroBtn.getBoundingClientRect().bottom<0,b=fim.getBoundingClientRect().top<innerHeight;var on=a&&!b&&!$(".js-sheet").classList.contains("on");dock.classList.toggle("on",on);dock.setAttribute("aria-hidden",on?"false":"true");$$("a,button",dock).forEach(function(x){x.tabIndex=on?0:-1})}
   addEventListener("scroll",dk,{passive:true});dk();
 
   /* formulário */
@@ -558,7 +605,7 @@ var CFG = {
   function mask(v){v=v.replace(/\D/g,"").slice(0,11);if(v.length>10)return"("+v.slice(0,2)+") "+v.slice(2,7)+"-"+v.slice(7);if(v.length>6)return"("+v.slice(0,2)+") "+v.slice(2,6)+"-"+v.slice(6);if(v.length>2)return"("+v.slice(0,2)+") "+v.slice(2);return v}
   wa.addEventListener("input",function(){wa.value=mask(wa.value);wa.classList.remove("err");$(".js-e-wa").classList.remove("on")});
   emp.addEventListener("input",function(){emp.classList.remove("err");$(".js-e-emp").classList.remove("on")});
-  function abrir(){last=document.activeElement;sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);setTimeout(function(){(ramo?(emp.value?wa:emp):$("button",box)).focus()},250)}
+  function abrir(){last=document.activeElement;dock.classList.remove("on");sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);setTimeout(function(){(ramo?(emp.value?wa:emp):$("button",box)).focus()},250)}
   function fechar(){sheet.classList.remove("on");sheet.setAttribute("aria-hidden","true");document.body.style.overflow="";if(last)last.focus()}
   $$(".js-go").forEach(function(b){b.addEventListener("click",abrir)});
   $(".js-x").addEventListener("click",fechar);
