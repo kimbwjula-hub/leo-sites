@@ -681,7 +681,7 @@ var CFG = {
   var sheet=$(".js-sheet"),form=$(".js-form"),ramoI=$("#f-ramo"),last=null;
   ramoI.value=l("nitro-ramo");
   ramoI.addEventListener("input",function(){ramoI.classList.remove("err");$(".js-e-ramo").classList.remove("on")});
-  function abrir(){last=document.activeElement;sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);if(!matchMedia("(pointer:coarse)").matches)setTimeout(function(){ramoI.focus()},250)}
+  function abrir(){last=document.activeElement;sheet.classList.add("on");sheet.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";track("click",null,true);try{ramoI.focus({preventScroll:true})}catch(e){ramoI.focus()}setTimeout(function(){if(document.activeElement!==ramoI){try{ramoI.focus({preventScroll:true})}catch(e){}}},120)}
   var vv=window.visualViewport;
   function ajusta(){document.documentElement.style.setProperty("--vh",(vv?vv.height:innerHeight)+"px");if(vv)sheet.style.top=vv.offsetTop+"px"}
   if(vv){vv.addEventListener("resize",ajusta);vv.addEventListener("scroll",ajusta)} ajusta();
