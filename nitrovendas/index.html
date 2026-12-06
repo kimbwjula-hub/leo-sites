@@ -1954,7 +1954,7 @@ async function xUpMedia(box, i, dataUrl, name) {
   XS.uploading = (XS.uploading || 0) + 1;
   var lab = $("#xf" + pf + i, box); if (lab) lab.innerHTML = '<span class="warn">Enviando arquivo… 0/' + n + "</span>";
   try {
-    for (var k = 0; k < n; k++) { await xApi("PUT", "media/" + id + "/" + k, { d: dataUrl.slice(k * XPART, (k + 1) * XPART) }); if (lab) lab.innerHTML = '<span class="warn">Enviando arquivo… ' + (k + 1) + "/" + n + "</span>"; }
+    for (var q = 0; q < n; q++) { await xApi("PUT", "media/" + id + "/" + q, { d: dataUrl.slice(q * XPART, (q + 1) * XPART) }); if (lab) lab.innerHTML = '<span class="warn">Enviando arquivo… ' + (q + 1) + "/" + n + "</span>"; }
     var mm = /^data:([^;,]+)/.exec(dataUrl);
     await xApi("PUT", "media/" + id, { parts: n, name: name, mime: mm ? mm[1] : "" });
     p.mediaId = id; p.fileName = name; p._new = true; p.up = true; XS.mcache = XS.mcache || {}; XS.mcache[id] = dataUrl;
