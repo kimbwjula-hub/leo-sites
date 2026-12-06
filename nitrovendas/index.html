@@ -1925,38 +1925,40 @@ async function xRefresh() {
   try { var m = await xApi("GET", "main"); XS.e = m.ext || null; ST.settings.ext = m.ext; } catch (err) {}
   xStatus();
 }
-function xStepsHtml() {
-  var st = (XS.cfg.funnel || {}).steps || [];
-  if (!st.length) return '<div class="xpill"><span>Nenhuma mensagem no funil. Adicione abaixo.</span></div>';
+function xStepsHtml(k) {
+  k = k || "funnel"; var pf = k === "opener" ? "o" : "";
+  var st = (XS.cfg[k] || {}).steps || [];
+  if (!st.length) return '<div class="xpill"><span>' + (pf ? "Nenhum passo na abertura. Adicione abaixo." : "Nenhuma mensagem no funil. Adicione abaixo.") + "</span></div>";
   return st.map(function (p, i) {
     var d = xDelay(p.delaySec);
-    var pill = '<div class="xpill"><span>⏱ ' + (i ? "depois de" : "resposta +") + ' <input type="number" min="0" data-i="' + i + '" data-f="dv" value="' + d[0] + '"><select data-i="' + i + '" data-f="du"><option value="s"' + (d[1] === "s" ? " selected" : "") + '>seg</option><option value="m"' + (d[1] === "m" ? " selected" : "") + '>min</option><option value="h"' + (d[1] === "h" ? " selected" : "") + ">horas</option></select></span></div>";
+    var pill = pf && i === 0 ? '<div class="xpill"><span>⏱ vai na hora</span></div>' : '<div class="xpill"><span>⏱ ' + (i || pf ? "depois de" : "resposta +") + ' <input type="number" min="0" data-i="' + i + '" data-f="dv" value="' + d[0] + '"><select data-i="' + i + '" data-f="du"><option value="s"' + (d[1] === "s" ? " selected" : "") + '>seg</option>' + (pf ? "" : '<option value="m"' + (d[1] === "m" ? " selected" : "") + '>min</option><option value="h"' + (d[1] === "h" ? " selected" : "") + ">horas</option>") + "</select></span></div>";
     var ok = p.mediaId && (p.up !== false || p._new);
     var flab = p.mediaId ? esc(p.fileName || (p.type === "audio" ? "áudio" : "imagem")) + (p.up === false && !p._new ? ' · <span class="warn">aguardando o PC</span>' : "") : '<span class="bad">sem arquivo</span>';
     var inner = "";
     if (p.type === "audio") {
-      inner = '<div class="xvo"><button class="pl" data-pv="' + i + '"' + (ok ? "" : " disabled") + '>▶</button><div class="wv"></div><span class="mic">🎤</span></div><div class="xfile" id="xf' + i + '">' + flab + '</div><div id="xpv' + i + '"></div>' +
-        '<div class="xmini"><label>📁 Trocar áudio<input type="file" hidden data-up="' + i + '" accept="audio/*"></label><button class="' + (XS.rec && XS.rec.i === i ? "rec" : "") + '" data-rec="' + i + '">' + (XS.rec && XS.rec.i === i ? "⏹ Parar gravação" : "🎙️ Gravar") + "</button></div>";
+      inner = '<div class="xvo"><button class="pl" data-pv="' + i + '"' + (ok ? "" : " disabled") + '>▶</button><div class="wv"></div><span class="mic">🎤</span></div><div class="xfile" id="xf' + pf + i + '">' + flab + '</div><div id="xpv' + pf + i + '"></div>' +
+        '<div class="xmini"><label>📁 Trocar áudio<input type="file" hidden data-up="' + i + '" accept="audio/*"></label><button class="' + (XS.rec && XS.rec.i === i && XS.rec.k === k ? "rec" : "") + '" data-rec="' + i + '">' + (XS.rec && XS.rec.i === i && XS.rec.k === k ? "⏹ Parar gravação" : "🎙️ Gravar") + "</button></div>";
     } else if (p.type === "image") {
-      inner = '<div class="ximg" id="xpv' + i + '">' + (ok ? '<button class="xmini" style="border:0;background:none;padding:0" data-pv="' + i + '"><span style="font-size:12.5px;border-radius:14px;background:rgba(0,128,105,.1);color:var(--gd);padding:6px 10px;font-weight:600">👁 Ver imagem</span></button>' : "") + '</div><div class="xfile" id="xf' + i + '">🖼️ ' + flab + "</div>" +
+      inner = '<div class="ximg" id="xpv' + pf + i + '">' + (ok ? '<button class="xmini" style="border:0;background:none;padding:0" data-pv="' + i + '"><span style="font-size:12.5px;border-radius:14px;background:rgba(0,128,105,.1);color:var(--gd);padding:6px 10px;font-weight:600">👁 Ver imagem</span></button>' : "") + '</div><div class="xfile" id="xf' + pf + i + '">🖼️ ' + flab + "</div>" +
         '<div class="xmini"><label>📁 ' + (p.mediaId ? "Trocar imagem" : "Escolher imagem") + '<input type="file" hidden data-up="' + i + '" accept="image/*"></label></div><textarea data-i="' + i + '" data-f="text" placeholder="Legenda (opcional)">' + esc(p.text || "") + "</textarea>";
     } else inner = '<textarea data-i="' + i + '" data-f="text" placeholder="Digite a mensagem">' + esc(p.text || "") + "</textarea>";
-    return pill + '<div class="xbub">' + inner + '<div class="ft"><span class="n">' + (i + 1) + "ª mensagem</span><button data-mv=\"-1\" data-i=\"" + i + '">↑</button><button data-mv="1" data-i="' + i + '">↓</button><button data-rm="' + i + '">🗑</button><button data-ts="' + i + '" title="Testar no meu número">🧪</button><span>✓✓</span></div></div>';
+    return pill + '<div class="xbub">' + inner + '<div class="ft"><span class="n">' + (i + 1) + "ª mensagem</span><button data-mv=\"-1\" data-i=\"" + i + '">↑</button><button data-mv="1" data-i="' + i + '">↓</button><button data-rm="' + i + '">🗑</button>' + (pf ? "" : '<button data-ts="' + i + '" title="Testar no meu número">🧪</button>') + "<span>✓✓</span></div></div>";
   }).join("");
 }
 var XPART = 1400000;
 async function xUpMedia(box, i, dataUrl, name) {
   xReadSteps(box);
-  var p = XS.cfg.funnel.steps[i]; if (!p) return;
+  var k = box.dataset.k || "funnel", pf = k === "opener" ? "o" : "";
+  var p = XS.cfg[k].steps[i]; if (!p) return;
   var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n = Math.ceil(dataUrl.length / XPART);
   XS.uploading = (XS.uploading || 0) + 1;
-  var lab = $("#xf" + i, box); if (lab) lab.innerHTML = '<span class="warn">Enviando arquivo… 0/' + n + "</span>";
+  var lab = $("#xf" + pf + i, box); if (lab) lab.innerHTML = '<span class="warn">Enviando arquivo… 0/' + n + "</span>";
   try {
     for (var k = 0; k < n; k++) { await xApi("PUT", "media/" + id + "/" + k, { d: dataUrl.slice(k * XPART, (k + 1) * XPART) }); if (lab) lab.innerHTML = '<span class="warn">Enviando arquivo… ' + (k + 1) + "/" + n + "</span>"; }
     var mm = /^data:([^;,]+)/.exec(dataUrl);
     await xApi("PUT", "media/" + id, { parts: n, name: name, mime: mm ? mm[1] : "" });
     p.mediaId = id; p.fileName = name; p._new = true; p.up = true; XS.mcache = XS.mcache || {}; XS.mcache[id] = dataUrl;
-    box.innerHTML = xStepsHtml(); toast("Arquivo enviado. Toque em Salvar.");
+    box.innerHTML = xStepsHtml(k); toast("Arquivo enviado. Toque em Salvar.");
   } catch (err) { if (lab) lab.innerHTML = '<span class="bad">Falhou: ' + esc(err.message) + "</span>"; }
   XS.uploading--;
 }
@@ -1967,8 +1969,8 @@ async function xGetMedia(id) {
   XS.mcache[id] = out; return out;
 }
 function xReadSteps(root) {
-  var st = (XS.cfg.funnel || {}).steps || [];
   if (!root) return;
+  var st = (XS.cfg[root.dataset.k || "funnel"] || {}).steps || [];
   root.querySelectorAll("[data-f]").forEach(function (el) {
     var p = st[+el.dataset.i]; if (!p) return;
     if (el.dataset.f === "text") p.text = el.value;
@@ -2046,12 +2048,17 @@ function extSheet() {
       xRow("📊", "Máximo por dia", "", xNum("xDM", c.dailyMax || 60, 1)) +
       xRow("🕗", "Horário", "", '<input type="time" id="xH1" value="' + esc(c.startH || "08:00") + '"><span class="to">às</span><input type="time" id="xH2" value="' + esc(c.endH || "18:00") + '">') +
       '<div class="xdays" id="xDays">' + DN.map(function (n, i) { return '<button data-d="' + i + '" class="' + (days.indexOf(i) >= 0 ? "on" : "") + '">' + n + "</button>"; }).join("") + "</div></div>";
+    var ab = c.opener = c.opener || { on: false, steps: [] };
+    h += '<div class="xc"><div class="cap">Primeira mensagem · abertura em funil</div>' +
+      xRow("🚀", "Abertura em funil", "Ligado: no lugar da saudação, cada empresa recebe os passos abaixo. Use {{nome}}, {{cidade}}, {{servico}} e {{saud}} no texto", xSw("xOO", ab.on)) +
+      '<div class="xchat" id="xOSteps" data-k="opener">' + xStepsHtml("opener") + "</div>" +
+      '<div class="xadd" id="xOAddB"><button class="a1" data-add="text"><i>💬</i>Mensagem</button><button class="a2" data-add="audio"><i>🎤</i>Áudio</button><button class="a3" data-add="image"><i>🖼️</i>Imagem</button></div></div>';
     h += '<div class="xc"><div class="cap">Funil depois da resposta</div>' +
       xRow("⚡", "Funil ligado", "Manda as mensagens abaixo quando a empresa responder", xSw("xFO", f.on)) +
       xRow("🕗", "Respeitar o horário do disparo", "Fora do horário, espera para mandar", xSw("xFH", f.respectHours !== false)) +
       xRow("⏰", "Não mandar sozinho se atrasar mais de", "horas (WhatsApp desconectado). 0 = sempre", xNum("xFL", f.maxLateH == null ? 12 : f.maxLateH, 0)) +
       '<div class="xr"><span class="ic">✋</span><div class="tx"><b>Palavras de parada</b><small>Se responder com uma delas, o funil não vai</small><textarea class="xtxa" id="xFS" rows="2">' + esc(f.stopWords || "") + "</textarea></div></div>" +
-      '<div class="xchat" id="xSteps">' + xStepsHtml() + "</div>" +
+      '<div class="xchat" id="xSteps" data-k="funnel">' + xStepsHtml("funnel") + "</div>" +
       '<div class="xadd" id="xAddB"><button class="a1" data-add="text"><i>💬</i>Mensagem</button><button class="a2" data-add="audio"><i>🎤</i>Áudio</button><button class="a3" data-add="image"><i>🖼️</i>Imagem</button></div>' +
       '<div class="xr"><span class="ic">🧪</span><div class="tx"><b>Testar no meu número</b><small><b>Simular cliente:</b> você recebe a saudação, responde como se fosse a empresa e o funil roda igual ao de verdade (fora do horário também). A empresa "TESTE" aparece nos funis P1, P2 e P3.</small></div></div>' +
       '<div class="xr" style="min-height:0;padding-top:0"><span class="ic"></span><input id="xTN" type="tel" placeholder="Seu WhatsApp com DDD" style="flex:1;height:40px;border:0;border-bottom:2px solid var(--g);font-size:16px;outline:none;background:none" value="' + esc(xTestNum()) + '"></div>' +
@@ -2077,12 +2084,13 @@ function extSheet() {
   var dz = $("#xDays", s); if (dz) dz.onclick = function (e) { var b = e.target.closest("[data-d]"); if (b) b.classList.toggle("on"); };
   var pl = s.querySelector(".xpend"); pl.onclick = function (e) { if (e.target.closest("#xP2")) return xSendP2(); var r = e.target.closest("[data-p2]"); if (!r) return; var on = !r.dataset.on; XS.sel[r.dataset.p2] = on; if (on) r.dataset.on = "1"; else delete r.dataset.on; var k = r.querySelector(".xck"); k.className = "xck" + (on ? " on" : ""); k.textContent = on ? "✓" : ""; var b = $("#xP2", s); if (b) { delete b.dataset.sure; b.textContent = "Enviar parte 2 para as marcadas"; } };
   var box = $("#xSteps", s);
-  if (box) {
+  function bindBox(box, k) {
+    if (!box) return;
     box.onclick = async function (e) {
       var tsb = e.target.closest("[data-ts]"); if (tsb) { xTest([+tsb.dataset.ts]); return; }
       var b = e.target.closest("[data-mv],[data-rm],[data-pv],[data-rec]"); if (!b) return;
       if (b.dataset.pv != null) {
-        var i = +b.dataset.pv, p = XS.cfg.funnel.steps[i], out = $("#xpv" + i, box);
+        var i = +b.dataset.pv, p = XS.cfg[k].steps[i], out = $("#xpv" + (k === "opener" ? "o" : "") + i, box);
         out.innerHTML = '<div class="xfile">Carregando…</div>';
         try { var d = await xGetMedia(p.mediaId); out.innerHTML = p.type === "audio" ? '<audio controls autoplay style="width:100%;height:36px" src="' + d + '"></audio>' : '<img src="' + d + '">'; }
         catch (err) { out.innerHTML = '<div class="xfile"><span class="bad">Não consegui abrir: ' + esc(err.message) + "</span></div>"; }
@@ -2090,7 +2098,7 @@ function extSheet() {
       }
       if (b.dataset.rec != null) {
         var j = +b.dataset.rec;
-        if (XS.rec && XS.rec.i === j) { XS.rec.mr.stop(); return; }
+        if (XS.rec && XS.rec.i === j && XS.rec.k === k) { XS.rec.mr.stop(); return; }
         if (XS.rec) { toast("Já está gravando outro passo."); return; }
         try {
           var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -2101,14 +2109,14 @@ function extSheet() {
             var type = mr.mimeType || "audio/webm", blob = new Blob(parts, { type: type }); XS.rec = null;
             var rd2 = new FileReader(); rd2.onload = function () { xUpMedia(box, j, rd2.result, "gravação." + (/mp4|aac/.test(type) ? "m4a" : "webm")); }; rd2.readAsDataURL(blob);
           };
-          mr.start(); XS.rec = { i: j, mr: mr }; xReadSteps(box); box.innerHTML = xStepsHtml(); toast("Gravando… toque em Parar gravação quando terminar.");
+          mr.start(); XS.rec = { i: j, k: k, mr: mr }; xReadSteps(box); box.innerHTML = xStepsHtml(k); toast("Gravando… toque em Parar gravação quando terminar.");
         } catch (err) { toast("Não consegui usar o microfone: " + err.message); }
         return;
       }
-      xReadSteps(box); var st = XS.cfg.funnel.steps;
+      xReadSteps(box); var st = XS.cfg[k].steps;
       if (b.dataset.rm != null) st.splice(+b.dataset.rm, 1);
       else { var a = +b.dataset.i, z = a + (+b.dataset.mv); if (z >= 0 && z < st.length) { var tmp = st[a]; st[a] = st[z]; st[z] = tmp; } }
-      box.innerHTML = xStepsHtml();
+      box.innerHTML = xStepsHtml(k);
     };
     box.addEventListener("change", function (e) {
       var inp = e.target.closest("[data-up]"); if (!inp || !inp.files[0]) return;
@@ -2117,9 +2125,18 @@ function extSheet() {
       var rd = new FileReader(); rd.onload = function () { xUpMedia(box, i, rd.result, fl.name); }; rd.readAsDataURL(fl);
     });
   }
-  var add = $("#xAddB", s); if (add) add.onclick = function (e) { var b = e.target.closest("[data-add]"); if (!b) return; xReadSteps(box); (XS.cfg.funnel.steps = XS.cfg.funnel.steps || []).push({ type: b.dataset.add, text: "", delaySec: 60 }); box.innerHTML = xStepsHtml(); box.lastElementChild.scrollIntoView({ block: "center", behavior: "smooth" }); };
+  bindBox(box, "funnel"); bindBox($("#xOSteps", s), "opener");
+  function bindAdd(addId, bx, k) {
+    var add = $(addId, s); if (add) add.onclick = function (e) {
+      var b = e.target.closest("[data-add]"); if (!b) return; xReadSteps(bx);
+      var L = (XS.cfg[k].steps = XS.cfg[k].steps || []);
+      L.push({ type: b.dataset.add, text: "", delaySec: k === "opener" ? (L.length ? 5 : 0) : 60 });
+      bx.innerHTML = xStepsHtml(k); bx.lastElementChild.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+  }
+  bindAdd("#xAddB", box, "funnel"); bindAdd("#xOAddB", $("#xOSteps", s), "opener");
   function xSave(quiet) {
-    xReadSteps(box);
+    xReadSteps(box); xReadSteps($("#xOSteps", s));
     var c2 = XS.cfg, v = function (id) { return $(id, s).value; };
     if (XS.uploading) { toast("Espere o arquivo terminar de enviar."); return; }
     if (XS.rec) { toast("Pare a gravação primeiro."); return; }
@@ -2128,6 +2145,12 @@ function extSheet() {
     c2.funnel.on = $("#xFO", s).checked; c2.funnel.respectHours = $("#xFH", s).checked; c2.funnel.maxLateH = +v("#xFL") || 0; c2.funnel.stopWords = v("#xFS");
     if ((c2.funnel.steps || []).some(function (p) { return p.type === "text" && !String(p.text || "").trim(); })) { toast("Tem mensagem vazia no funil. Escreva ou apague."); return; }
     if ((c2.funnel.steps || []).some(function (p) { return p.type !== "text" && !p.mediaId; })) { toast("Tem áudio/imagem sem arquivo. Escolha o arquivo ou apague."); return; }
+    var ob = c2.opener = c2.opener || { on: false, steps: [] };
+    ob.on = $("#xOO", s).checked;
+    (ob.steps || []).forEach(function (p) { p.delaySec = Math.min(60, +p.delaySec || 0); });
+    if ((ob.steps || []).some(function (p) { return p.type === "text" && !String(p.text || "").trim(); })) { toast("Tem mensagem vazia na abertura. Escreva ou apague."); return; }
+    if ((ob.steps || []).some(function (p) { return p.type !== "text" && !p.mediaId; })) { toast("Tem áudio/imagem sem arquivo na abertura. Escolha o arquivo ou apague."); return; }
+    if (ob.on && !(ob.steps || []).length) { toast("A abertura está ligada mas sem passos. Adicione ou desligue."); return; }
     if (!c2.days.length) { toast("Escolha pelo menos um dia."); return; }
     return xCmd("cfg", c2).then(function () { if (!quiet) toast("Salvo. Enviando para a extensão…"); return true; }).catch(function (e) { toast("Erro: " + e.message); return false; });
   }
