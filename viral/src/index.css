@@ -1,0 +1,12 @@
+@import "tailwindcss";
+html,body,#root{height:100%}
+body{background:#0b0b10;color:#f4f4f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.card{background:#15151d;border:1px solid #23232f;border-radius:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:12px;padding:.75rem 1rem;font-weight:600;background:#7c3aed;color:#fff}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:#1d1d29;color:#e5e5ef}
+.btn.danger{background:#dc2626}
+.btn:disabled{opacity:.4}
+.chip{border-radius:999px;padding:.35rem .8rem;font-size:.8rem;background:#1d1d29;color:#c9c9d8;white-space:nowrap}
+.chip.on{background:#7c3aed;color:#fff}
+.pb{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
