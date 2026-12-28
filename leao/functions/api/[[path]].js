@@ -1,10 +1,11 @@
 import { Erro, json, sorteia, sha, igual, hmac, hashSenha, relogio, maisDias, limite } from '../../lib/base.js';
-import { pedido, TODOS } from '../../lib/catalogo.js';
+import { pedido, GRUPOS } from '../../lib/catalogo.js';
 import { conectar, retorno, chama, conta } from '../../lib/mp.js';
 import { RESERVA, DIAS, cfg, guarda, pega, valeHora, naFaixa, ocupada, derruba, mudaHora, devolve, confere, registra, cancelaPendentes, limpa } from '../../lib/reservas.js';
 
 const PROD = 'produto';
-const COOKIE = '__Host-leao', ANO = 180 * 864e5;
+const COOKIE = '__Host-leao', ANO = 400 * 864e5; // entra uma vez só: cada visita ao painel renova o prazo
+const DE_ITEM = 1e6; // na tabela de fotos, ordem a partir daqui é foto de serviço ou produto, não da capa
 const limpo = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const publica = r => ({ id: r.id, dia: r.dia, m: r.m, n: r.nome, t: r.tel, it: JSON.parse(r.itens), v: r.valor, f: r.forma, s: r.status, exp: r.expira, cr: r.criado, pe: r.pago_em, dev: r.devolvido, mp: !!r.pago_id });
 
@@ -13,8 +14,10 @@ async function loja(env, quem) {
   const [k, h, o, f, mp] = await Promise.all([cfg(db),
     db.prepare('SELECT dia,m,tipo FROM horarios WHERE dia BETWEEN ? AND ?').bind(c.hoje, ate).all(),
     db.prepare("SELECT id,dia,m FROM reservas WHERE dia BETWEEN ? AND ? AND status IN ('pago','atendido','faltou')").bind(c.hoje, ate).all(),
-    db.prepare('SELECT id,arq FROM fotos ORDER BY ordem').all(), conta(env)]);
-  return { ...k, hoje: c.hoje, min: c.min, t: Date.now(), extra: h.results.filter(x => x.tipo === 'e').map(x => [x.dia, x.m]), bloq: h.results.filter(x => x.tipo === 'b').map(x => [x.dia, x.m]),
+    db.prepare('SELECT id,arq FROM fotos WHERE ordem<1000000 ORDER BY ordem').all(), conta(env)]);
+  return { ...k, cat: k.cat.map(({ s, f, ...x }) => ({ ...x, src: f ? '/api/foto/' + f : s ? `/img/s/${x.id}.webp` : '' })),
+    precos: Object.fromEntries(k.cat.map(x => [x.id, x.p])), off: Object.fromEntries(k.cat.filter(x => x.off).map(x => [x.id, 1])), // telas abertas antes desta versão
+    hoje: c.hoje, min: c.min, t: Date.now(), extra: h.results.filter(x => x.tipo === 'e').map(x => [x.dia, x.m]), bloq: h.results.filter(x => x.tipo === 'b').map(x => [x.dia, x.m]),
     ocup: quem ? undefined : o.results.map(x => [x.dia, x.m]), fotos: f.results.map(x => ({ id: x.id, src: x.arq ? `/img/${x.arq}.webp` : `/api/foto/${x.id}` })),
     paga: mp?.estado === 'ok', pk: env.MP_PUBLIC_KEY || mp?.public_key || '' };
 }
@@ -33,7 +36,7 @@ const publico = {
     if (!/^[1-9]\d9\d{8}$/.test(tel)) throw new Erro('Escreva o número com o DDD. Exemplo: (81) 90000-0000');
     if ((await conta(x.env))?.estado !== 'ok') throw new Erro('O pagamento está fora do ar. Chame a barbearia no WhatsApp.', 503);
     await limite(db, 'res-' + x.ip, 40, 3600);
-    const k = await cfg(db), p = pedido(car, k.precos, k.off);
+    const k = await cfg(db), p = pedido(car, k.cat);
     if (!p) throw new Erro('Um dos serviços mudou. Escolha de novo.', 409);
     await limpa(x.env);
     if (p.produto) { dia = PROD; m = Date.now() * 100 + Math.floor(Math.random() * 100); } // compra só de produto: não ocupa horário
@@ -116,8 +119,9 @@ const publico = {
 async function sessao(x) {
   const t = sorteia(32), db = x.env.DB;
   await db.batch([db.prepare('DELETE FROM sessoes WHERE expira<?').bind(Date.now()), db.prepare('INSERT INTO sessoes VALUES (?,?)').bind(await sha(t), Date.now() + ANO)]);
-  return json({ ok: 1 }, 200, { 'set-cookie': `${COOKIE}=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${ANO / 1e3}` });
+  return json({ ok: 1 }, 200, { 'set-cookie': biscoito(t) });
 }
+const biscoito = t => `${COOKIE}=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${ANO / 1e3}`;
 async function aberta(x) {
   const r = await pega(x.env.DB, x.b.id);
   if (r?.status === 'pago') throw new Erro('Este horário já está pago.', 409, 'pago');
@@ -131,6 +135,8 @@ const base = (x, r) => ({ transaction_amount: r.valor, description: 'Barbearia L
 async function dele(x) { const r = await pega(x.env.DB, x.b.id); if (!r) throw new Erro('Horário não encontrado.', 404); return r; }
 const troca = async (x, r, para, de) => { let u; try { u = await x.env.DB.prepare(`UPDATE reservas SET status=? WHERE id=? AND status IN (${de.map(() => '?').join()})`).bind(para, r.id, ...de).run(); } catch { throw new Erro('Outra pessoa já marcou esse horário.', 409); } if (!u.meta.changes) throw new Erro('Esse horário mudou. Olhe a lista de novo.', 409); };
 const horaOk = x => { const { dia, m } = x.b, c = relogio(); if (!/^\d{4}-\d\d-\d\d$/.test(dia || '') || dia < c.hoje || dia > maisDias(c.hoje, DIAS - 1)) throw new Erro('Dia inválido.'); return dia; };
+const acha = (cat, id) => { const s = cat.find(y => y.id === id); if (!s) throw new Erro('Esse item não existe mais.', 404); return s; };
+function jpeg(d) { d = String(d || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(d) || d.length > 9e5) throw new Erro('Essa foto não serviu. Tente outra.'); return d.split(',')[1]; }
 const minuto = m => Number.isInteger(m) && m >= 0 && m < 1440 && m % 30 === 0;
 const privado = {
   'GET painel': async x => { await limpa(x.env); return painel(x.env); },
@@ -174,18 +180,69 @@ const privado = {
     return painel(x.env);
   },
   async 'POST servico'(x) {
-    const { id, p, on } = x.b, k = await cfg(x.env.DB); if (!TODOS.some(s => s.id === id)) throw new Erro('Serviço inválido.');
-    if (p !== undefined) { if (!Number.isInteger(p) || p < 1 || p > 5000) throw new Erro('Preço inválido.'); k.precos[id] = p; await guarda(x.env.DB, 'precos', k.precos); }
-    if (on !== undefined) { if (on) delete k.off[id]; else k.off[id] = 1; await guarda(x.env.DB, 'off', k.off); }
+    const { cat } = await cfg(x.env.DB), s = acha(cat, x.b.id);
+    if (x.b.on) delete s.off; else s.off = 1;
+    await guarda(x.env.DB, 'cat', cat); return painel(x.env);
+  },
+  // Cria (sem id) ou muda um serviço, combo ou produto.
+  async 'POST item'(x) {
+    const db = x.env.DB, { cat } = await cfg(db), n = limpo(x.b.n, 60), p = Math.round(Number(x.b.p) * 100) / 100, novo = !x.b.id;
+    const s = novo ? { id: 'n' + sorteia(6), g: x.b.g } : acha(cat, x.b.id);
+    if (!GRUPOS.includes(s.g)) throw new Erro('Escolha o tipo.');
+    if (n.length < 2) throw new Erro('Escreva o nome.');
+    if (!(p >= 1 && p <= 10000)) throw new Erro('O preço precisa ser de R$ 1 até R$ 10.000.');
+    if (cat.some(y => y.id !== s.id && y.n.toLowerCase() === n.toLowerCase())) throw new Erro('Já existe um item com esse nome.');
+    if (novo && cat.length >= 60) throw new Erro('Já tem 60 itens. Apague um antes.');
+    if (s.g === 'c') {
+      const k = [...new Set(Array.isArray(x.b.k) ? x.b.k : [])], pt = cat.filter(y => y.g === 'a' && k.includes(y.id));
+      if (pt.length < 2 || pt.length !== k.length) throw new Erro('Escolha pelo menos dois serviços para o combo.');
+      const ig = cat.find(y => y.g === 'c' && y.id !== s.id && y.k.length === k.length && y.k.every(i => k.includes(i)));
+      if (ig) throw new Erro(`O combo "${ig.n}" já tem esses mesmos serviços.`);
+      const soma = pt.reduce((a, y) => a + y.p, 0);
+      if (p > soma) throw new Erro(`Separados, eles custam R$ ${soma.toLocaleString('pt-BR')}. O combo não pode custar mais.`);
+      s.k = pt.map(y => y.id);
+    }
+    s.n = n; s.p = p;
+    let velha;
+    if (x.b.foto) {
+      const id = sorteia(); await db.prepare('INSERT INTO fotos (id,ordem,dado) VALUES (?,?,?)').bind(id, DE_ITEM, jpeg(x.b.foto)).run();
+      velha = s.f; s.f = id;
+    }
+    if (novo) cat.push(s);
+    await guarda(db, 'cat', cat);
+    if (velha) await db.prepare('DELETE FROM fotos WHERE id=? AND ordem>=?').bind(velha, DE_ITEM).run();
     return painel(x.env);
   },
-  async 'POST foto'(x) {
-    const db = x.env.DB, d = String(x.b.dado || '');
-    if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(d) || d.length > 9e5) throw new Erro('Essa foto não serviu. Tente outra.');
-    if ((await db.prepare('SELECT COUNT(*) n FROM fotos').first()).n >= 20) throw new Erro('Já tem 20 fotos. Remova uma antes.');
-    await db.prepare('INSERT INTO fotos (id,ordem,dado) SELECT ?,COALESCE(MIN(ordem),1)-1,? FROM fotos').bind(sorteia(), d.split(',')[1]).run(); return painel(x.env);
+  async 'POST apagar-item'(x) {
+    const db = x.env.DB, { cat } = await cfg(db), s = acha(cat, x.b.id), c = cat.find(y => y.k?.includes(s.id));
+    if (c) throw new Erro(`Ele faz parte do combo "${c.n}". Apague ou mude o combo antes.`, 409);
+    if (cat.length < 2) throw new Erro('Deixe pelo menos um item na lista.', 409);
+    await guarda(db, 'cat', cat.filter(y => y !== s));
+    if (s.f) await db.prepare('DELETE FROM fotos WHERE id=? AND ordem>=?').bind(s.f, DE_ITEM).run();
+    return painel(x.env);
   },
-  async 'POST tirar-foto'(x) { await x.env.DB.prepare('DELETE FROM fotos WHERE id=? AND (SELECT COUNT(*) FROM fotos)>1').bind(String(x.b.id)).run(); return painel(x.env); },
+  async 'POST ordem'(x) {
+    const db = x.env.DB, { cat } = await cfg(db), ids = Array.isArray(x.b.ids) ? x.b.ids : [], sec = Array.isArray(x.b.sec) ? x.b.sec : [];
+    if (sec.length !== GRUPOS.length || !GRUPOS.every(g => sec.includes(g))) throw new Erro('Ordem inválida.');
+    const pos = i => { const n = ids.indexOf(i); return n < 0 ? 999 : n; };
+    await guarda(db, 'cat', [...cat].sort((a, b) => pos(a.id) - pos(b.id))); await guarda(db, 'sec', sec);
+    return painel(x.env);
+  },
+  async 'POST trocar-senha'(x) {
+    const db = x.env.DB, nova = String(x.b.nova ?? ''); await limite(db, 'tro-' + x.ip, 8, 900);
+    if (nova.length < 8 || nova.length > 200) throw new Erro('A senha precisa ter 8 letras ou números, no mínimo.');
+    const s = await db.prepare('SELECT * FROM senha WHERE id=1').first();
+    if (!s?.hash || !igual(await hashSenha(String(x.b.atual ?? '').slice(0, 200), s.sal), s.hash)) throw new Erro('A senha atual está errada.', 403);
+    const sal = sorteia();
+    await db.batch([db.prepare('UPDATE senha SET sal=?,hash=?,convite=NULL WHERE id=1').bind(sal, await hashSenha(nova, sal)), db.prepare('DELETE FROM sessoes WHERE hash<>?').bind(x.ses)]);
+    return {};
+  },
+  async 'POST foto'(x) {
+    const db = x.env.DB, d = jpeg(x.b.dado);
+    if ((await db.prepare('SELECT COUNT(*) n FROM fotos WHERE ordem<1000000').first()).n >= 20) throw new Erro('Já tem 20 fotos. Remova uma antes.');
+    await db.prepare('INSERT INTO fotos (id,ordem,dado) SELECT ?,COALESCE(MIN(ordem),1)-1,? FROM fotos WHERE ordem<1000000').bind(sorteia(), d).run(); return painel(x.env);
+  },
+  async 'POST tirar-foto'(x) { await x.env.DB.prepare('DELETE FROM fotos WHERE id=? AND ordem<1000000 AND (SELECT COUNT(*) FROM fotos WHERE ordem<1000000)>1').bind(String(x.b.id)).run(); return painel(x.env); },
   async 'GET mp/conectar'(x) { return Response.redirect(await conectar(x.env, x.ses), 302); },
   async 'GET mp/retorno'(x) {
     let r = 'ok'; try { await retorno(x.env, x.ses, x.url.searchParams); } catch (e) { r = e.message === 'negado' ? 'negado' : 'erro'; if (r === 'erro') console.error('retorno', e.message); }
@@ -211,11 +268,13 @@ export async function onRequest({ request: req, env, params, waitUntil }) {
     }
     if (prv) {
       const t = (req.headers.get('cookie') || '').match(new RegExp(COOKIE + '=([0-9a-f]{64})'))?.[1], h = t && await sha(t);
-      if (!h || !await env.DB.prepare('SELECT 1 FROM sessoes WHERE hash=? AND expira>?').bind(h, Date.now()).first()) return cam.startsWith('mp/') && req.method === 'GET' ? Response.redirect(env.BASE + '/painel/', 302) : json({ erro: 'Entre com a sua senha.', sair: 1 }, 401);
+      const se = h && await env.DB.prepare('SELECT expira FROM sessoes WHERE hash=? AND expira>?').bind(h, Date.now()).first();
+      if (!se) return cam.startsWith('mp/') && req.method === 'GET' ? Response.redirect(env.BASE + '/painel/', 302) : json({ erro: 'Entre com a sua senha.', sair: 1 }, 401);
       x.ses = h;
+      if (rota === 'GET painel' && se.expira < Date.now() + ANO - 864e5) { await env.DB.prepare('UPDATE sessoes SET expira=? WHERE hash=?').bind(Date.now() + ANO, h).run(); x.cookie = biscoito(t); }
     }
     const r = await (pub ? publico : privado)[rota](x);
-    return r instanceof Response ? r : json(r);
+    return r instanceof Response ? r : json(r, 200, x.cookie ? { 'set-cookie': x.cookie } : {});
   } catch (e) {
     if (e instanceof Erro) return json({ erro: e.message, cod: e.extra }, e.status);
     console.error(rota, e.stack || e);
