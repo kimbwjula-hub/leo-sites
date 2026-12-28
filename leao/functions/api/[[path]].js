@@ -1,7 +1,7 @@
 import { Erro, json, sorteia, sha, igual, hmac, hashSenha, relogio, maisDias, limite } from '../../lib/base.js';
 import { pedido, TODOS } from '../../lib/catalogo.js';
 import { conectar, retorno, chama, conta } from '../../lib/mp.js';
-import { RESERVA, DIAS, cfg, guarda, pega, valeHora, mudaHora, devolve, confere, registra, cancelaPendentes, limpa, tentaInserir, centavos } from '../../lib/reservas.js';
+import { RESERVA, DIAS, cfg, guarda, pega, valeHora, naFaixa, mudaHora, devolve, confere, registra, cancelaPendentes, limpa, tentaInserir, centavos } from '../../lib/reservas.js';
 
 const PROD = 'produto';
 const COOKIE = '__Host-leao', ANO = 180 * 864e5;
@@ -86,13 +86,6 @@ const publico = {
     }
     return { l };
   },
-  async 'POST trocar'(x) {
-    const r = await pega(x.env.DB, x.b.id), c = relogio();
-    if (r?.status !== 'pago' || r.dia === PROD || r.dia < c.hoje || (r.dia === c.hoje && r.m <= c.min)) throw new Erro('Esse horário não pode mais ser trocado. Chame a barbearia no WhatsApp.', 409);
-    await limite(x.env.DB, 'tr-' + r.id, 6, 86400);
-    await limpa(x.env); await mudaHora(x.env, r, x.b.dia, x.b.m, 10);
-    return publica(await pega(x.env.DB, r.id));
-  },
   async 'POST mp/aviso'(x) {
     const s = x.env.MP_WEBHOOK_SECRET;
     if (!s) throw new Erro('Aviso não configurado.', 503);
@@ -158,16 +151,21 @@ const privado = {
     return painel(x.env);
   },
   async 'POST mover'(x) { const r = await dele(x); if (r.dia === PROD || !['pago', 'espera'].includes(r.status)) throw new Erro('Esse horário não pode ser mudado.', 409); await mudaHora(x.env, r, x.b.dia, x.b.m, -1); return painel(x.env); },
-  async 'POST bloquear'(x) {
-    const dia = horaOk(x), ms = [...new Set(x.b.ms)].filter(minuto).slice(0, 48), db = x.env.DB;
-    if (ms.length) await db.batch(ms.map(m => x.b.on ? db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'b')").bind(dia, m) : db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='b'").bind(dia, m)));
+  // Abre ou bloqueia vários horários de uma vez.
+  async 'POST vagas'(x) {
+    const dia = horaOk(x), ms = [...new Set(Array.isArray(x.b.ms) ? x.b.ms : [])].filter(minuto).slice(0, 48), db = x.env.DB, k = await cfg(db);
+    if (!ms.length) throw new Erro('Escolha pelo menos um horário.');
+    await db.batch(ms.flatMap(m => x.b.on
+      ? [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='b'").bind(dia, m), ...(naFaixa(k, dia, m) ? [] : [db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'e')").bind(dia, m)])]
+      : [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='e'").bind(dia, m), db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'b')").bind(dia, m)]));
     return painel(x.env);
   },
-  async 'POST extra'(x) { const dia = horaOk(x), { m, on } = x.b, db = x.env.DB; if (!minuto(m)) throw new Erro('Hora inválida.'); await db.batch(on ? [db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'e')").bind(dia, m), db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='b'").bind(dia, m)] : [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='e'").bind(dia, m)]); return painel(x.env); },
   async 'POST horas'(x) {
     const { d, h } = x.b, k = await cfg(x.env.DB);
-    if (!(Number.isInteger(d) && d >= 0 && d < 7) || !Array.isArray(h) || h.length > 2 || !h.every((f, i) => Array.isArray(f) && f.length === 2 && f.every(minuto) && f[0] < f[1] && (!i || f[0] > h[i - 1][1]))) throw new Erro('Confira as horas.');
-    k.H[d] = h; await guarda(x.env.DB, 'H', k.H); return painel(x.env);
+    if (!(Number.isInteger(d) && d >= 0 && d < 8) || !Array.isArray(h) || h.length > 2 || !h.every((f, i) => Array.isArray(f) && f.length === 2 && f.every(minuto) && f[0] < f[1] && (!i || f[0] > h[i - 1][1]))) throw new Erro('Confira as horas.');
+    if (d === 7) await guarda(x.env.DB, 'FE', { on: h.length > 0, h: h.length ? h : k.FE.h });
+    else { k.H[d] = h; k.AG[d] = x.b.ag && h.length ? 1 : 0; await guarda(x.env.DB, 'H', k.H); await guarda(x.env.DB, 'AG', k.AG); }
+    return painel(x.env);
   },
   async 'POST servico'(x) {
     const { id, p, on } = x.b, k = await cfg(x.env.DB); if (!TODOS.some(s => s.id === id)) throw new Erro('Serviço inválido.');

@@ -1,29 +1,34 @@
 import { Erro, relogio, maisDias, semana } from './base.js';
 import { chama, conta } from './mp.js';
+import { feriado } from '../site/feriados.js';
 
-export const RESERVA = 10 * 6e4, FOLGA = 2 * 6e4, DIAS = 16;
+export const RESERVA = 10 * 6e4, FOLGA = 2 * 6e4, DIAS = 62, DIAS_CLIENTE = 31;
 const cheia = e => /UNIQUE|constraint/i.test(String(e?.message || e));
 export const centavos = v => Math.round(v * 100) / 100;
 
 export async function cfg(db) {
   const { results } = await db.prepare('SELECT k,v FROM config').all(), o = {};
   for (const r of results) o[r.k] = JSON.parse(r.v);
-  return { H: o.H, precos: o.precos || {}, off: o.off || {} };
+  return { H: o.H, precos: o.precos || {}, off: o.off || {}, AG: o.AG || [0, 0, 0, 1, 1, 1, 1], FE: o.FE || { on: false, h: [[540, 720]] } };
 }
 export const guarda = (db, k, v) => db.prepare('INSERT INTO config (k,v) VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, JSON.stringify(v)).run();
 export const pega = (db, id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? db.prepare('SELECT * FROM reservas WHERE id=?').bind(id).first() : null;
 
+/* Faixas de agendamento do dia: feriado tem regra própria; dia sem agendamento é por ordem de chegada. */
+export const faixas = (k, dia) => feriado(dia) ? (k.FE.on ? k.FE.h : []) : k.AG[semana(dia)] ? k.H[semana(dia)] : [];
+export const naFaixa = (k, dia, m) => faixas(k, dia).some(f => m >= f[0] && m < f[1] && (m - f[0]) % 30 === 0);
+
 /* O horário existe, está aberto e ainda não passou? (se está ocupado, quem decide é o índice único do banco) */
-export async function valeHora(db, dia, m, folga = 10) {
+export async function valeHora(db, dia, m, folga = 10, dias = DIAS_CLIENTE) {
   const r = relogio();
   if (typeof dia !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(dia) || !Number.isInteger(m)) return false;
-  if (dia < r.hoje || dia > maisDias(r.hoje, DIAS - 1) || (dia === r.hoje && m <= r.min + folga)) return false;
-  const { H } = await cfg(db), { results } = await db.prepare('SELECT tipo FROM horarios WHERE dia=? AND m=?').bind(dia, m).all(), t = results.map(x => x.tipo);
-  return !t.includes('b') && (t.includes('e') || H[semana(dia)].some(f => m >= f[0] && m < f[1] && (m - f[0]) % 30 === 0));
+  if (dia < r.hoje || dia > maisDias(r.hoje, dias - 1) || (dia === r.hoje && m <= r.min + folga)) return false;
+  const k = await cfg(db), { results } = await db.prepare('SELECT tipo FROM horarios WHERE dia=? AND m=?').bind(dia, m).all(), t = results.map(x => x.tipo);
+  return !t.includes('b') && (t.includes('e') || naFaixa(k, dia, m));
 }
 
 export async function mudaHora(env, r, dia, m, folga) {
-  if (!await valeHora(env.DB, dia, m, folga)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
+  if (!await valeHora(env.DB, dia, m, folga, DIAS)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
   try { await env.DB.prepare('UPDATE reservas SET dia=?,m=? WHERE id=?').bind(dia, m, r.id).run(); } catch (e) { if (cheia(e)) throw new Erro('Alguém acabou de marcar esse horário. Escolha outro.', 409); throw e; }
 }
 
