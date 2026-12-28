@@ -140,6 +140,14 @@ function jpeg(d) { d = String(d || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-
 const minuto = m => Number.isInteger(m) && m >= 0 && m < 1440 && m % 30 === 0;
 const privado = {
   'GET painel': async x => { await limpa(x.env); return painel(x.env); },
+  // Dinheiro que entrou entre dois dias, pela data do pagamento, e o total do período usado na comparação.
+  async 'GET dinheiro'(x) {
+    const g = k => { const d = x.url.searchParams.get(k); if (!/^\d{4}-\d\d-\d\d$/.test(d || '') || isNaN(Date.parse(d))) throw new Erro('Data inválida.'); return Date.parse(d + 'T03:00:00Z'); };
+    const de = g('de'), ate = g('ate') + 864e5, a = g('a'), b = g('b') + 864e5, vale = "status IN ('pago','atendido','faltou') AND valor>devolvido AND COALESCE(pago_em,criado)>=? AND COALESCE(pago_em,criado)<?";
+    if (ate - de > 40 * 864e5 || b - a > 40 * 864e5) throw new Erro('Período grande demais.');
+    const [l, c] = await x.env.DB.batch([x.env.DB.prepare(`SELECT nome n,itens it,valor-devolvido v,forma f,COALESCE(pago_em,criado) t FROM reservas WHERE ${vale} ORDER BY t DESC LIMIT 3000`).bind(de, ate), x.env.DB.prepare(`SELECT COALESCE(SUM(valor-devolvido),0) v FROM reservas WHERE ${vale}`).bind(a, b)]);
+    return { l: l.results.map(r => ({ ...r, it: JSON.parse(r.it).map(i => i.n), d: relogio(r.t).hoje, m: relogio(r.t).min })), antes: c.results[0].v };
+  },
   async 'POST sair'(x) { await x.env.DB.prepare('DELETE FROM sessoes WHERE hash=?').bind(x.ses).run(); return json({}, 200, { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` }); },
   async 'POST atendido'(x) { const r = await dele(x); await troca(x, r, 'atendido', ['pago']); return painel(x.env); },
   async 'POST voltar'(x) { const r = await dele(x); if (r.devolvido) throw new Erro('O dinheiro já foi devolvido. Não dá para voltar.', 409); await troca(x, r, 'pago', ['atendido', 'faltou']); return painel(x.env); },
@@ -149,7 +157,7 @@ const privado = {
     await troca(x, r, 'faltou', ['pago']); // quem falta não recebe o dinheiro de volta
     return painel(x.env);
   },
-  async 'POST recebi'(x) { const r = await dele(x); await troca(x, r, 'pago', ['espera', 'expirou']); await x.env.DB.prepare("UPDATE reservas SET forma='direto' WHERE id=? AND pago_id IS NULL").bind(r.id).run(); await cancelaPendentes(x.env, r.id); await derruba(x.env, r.dia, r.m, r.id); return painel(x.env); },
+  async 'POST recebi'(x) { const r = await dele(x); await troca(x, r, 'pago', ['espera', 'expirou']); await x.env.DB.prepare("UPDATE reservas SET forma='direto',pago_em=? WHERE id=? AND pago_id IS NULL").bind(Date.now(), r.id).run(); await cancelaPendentes(x.env, r.id); await derruba(x.env, r.dia, r.m, r.id); return painel(x.env); },
   async 'POST visto'(x) { await x.env.DB.prepare("UPDATE reservas SET visto=1 WHERE status<>'espera' AND visto=0" + (x.b.id ? ' AND id=?' : '')).bind(...(x.b.id ? [String(x.b.id)] : [])).run(); return painel(x.env); },
   async 'POST cancelar'(x) {
     const r = await dele(x);
