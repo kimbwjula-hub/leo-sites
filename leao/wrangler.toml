@@ -4,7 +4,7 @@ compatibility_date = "2025-01-01"
 
 [vars]
 BASE = "https://leaoarte-app.pages.dev"
-MP_APP_ID = ""
+MP_APP_ID = "1996818237235121"
 
 [[d1_databases]]
 binding = "DB"
