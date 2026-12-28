@@ -45,7 +45,7 @@ const publico = {
       if (u.meta.changes) await cancelaPendentes(x.env, velha.id);
     }
     const ab = await db.prepare("SELECT COUNT(*) n FROM reservas WHERE status='espera' AND tel=?").bind(tel).first(), ai = await db.prepare("SELECT COUNT(*) n FROM reservas WHERE status='espera' AND ip=?").bind(x.ip).first();
-    if (ab.n >= 2 || ai.n >= 8) throw new Erro('Você já tem horários esperando pagamento. Pague ou cancele um deles.', 429);
+    if (ab.n >= 2 || ai.n >= 8) throw new Erro('Você já tem horários esperando pagamento. Pague um deles ou espere 10 minutos.', 429);
     const nid = sorteia(), t = Date.now();
     if (!await tentaInserir(db.prepare("INSERT INTO reservas (id,dia,m,nome,tel,itens,valor,status,criado,expira,ip) VALUES (?,?,?,?,?,?,?,'espera',?,?,?)").bind(nid, dia, m, nome, tel, JSON.stringify(p.itens), p.valor, t, t + RESERVA, x.ip))) throw new Erro('Alguém acabou de marcar esse horário. Escolha outro.', 409);
     return publica(await pega(db, nid));
@@ -90,13 +90,6 @@ const publico = {
     await limite(x.env.DB, 'tr-' + r.id, 6, 86400);
     await limpa(x.env); await mudaHora(x.env, r, x.b.dia, x.b.m, 10);
     return publica(await pega(x.env.DB, r.id));
-  },
-  async 'POST soltar'(x) {
-    const r = await pega(x.env.DB, x.b.id);
-    if (r?.status !== 'espera') throw new Erro('Para cancelar um horário já pago, chame a barbearia no WhatsApp.', 409);
-    const u = await x.env.DB.prepare("UPDATE reservas SET status='desistiu' WHERE id=? AND status='espera'").bind(r.id).run();
-    if (u.meta.changes) await cancelaPendentes(x.env, r.id);
-    return {};
   },
   async 'POST mp/aviso'(x) {
     const s = x.env.MP_WEBHOOK_SECRET;
