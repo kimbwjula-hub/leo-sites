@@ -3,9 +3,10 @@ import { pedido, TODOS } from '../../lib/catalogo.js';
 import { conectar, retorno, chama, conta } from '../../lib/mp.js';
 import { RESERVA, DIAS, cfg, guarda, pega, valeHora, mudaHora, devolve, confere, registra, cancelaPendentes, limpa, tentaInserir, centavos } from '../../lib/reservas.js';
 
+const PROD = 'produto';
 const COOKIE = '__Host-leao', ANO = 180 * 864e5;
 const limpo = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const publica = r => ({ id: r.id, dia: r.dia, m: r.m, n: r.nome, t: r.tel, it: JSON.parse(r.itens), v: r.valor, f: r.forma, s: r.status, exp: r.expira, cr: r.criado, dev: r.devolvido, mp: !!r.pago_id });
+const publica = r => ({ id: r.id, dia: r.dia, m: r.m, n: r.nome, t: r.tel, it: JSON.parse(r.itens), v: r.valor, f: r.forma, s: r.status, exp: r.expira, cr: r.criado, pe: r.pago_em, dev: r.devolvido, mp: !!r.pago_id });
 
 async function loja(env, quem) {
   const db = env.DB, c = relogio(), ate = maisDias(c.hoje, DIAS - 1);
@@ -19,7 +20,7 @@ async function loja(env, quem) {
 }
 async function painel(env) {
   const db = env.DB, l = await loja(env, 'b'), mp = await conta(env);
-  const { results } = await db.prepare("SELECT * FROM reservas WHERE dia BETWEEN ? AND ? AND status IN ('espera','pago','atendido','faltou','expirou') ORDER BY dia,m").bind(l.hoje, maisDias(l.hoje, DIAS - 1)).all();
+  const { results } = await db.prepare("SELECT * FROM reservas WHERE (dia BETWEEN ? AND ? AND status IN ('espera','pago','atendido','faltou','expirou')) OR (dia='produto' AND (status='pago' OR (status IN ('espera','atendido','expirou') AND criado>?))) ORDER BY dia,m").bind(l.hoje, maisDias(l.hoje, DIAS - 1), Date.now() - 864e5).all();
   return { ...l, B: results.map(publica), mp: mp ? { nome: mp.nome, estado: mp.estado } : null, mpPronto: !!(env.MP_APP_ID && env.MP_CLIENT_SECRET) };
 }
 
@@ -27,7 +28,7 @@ async function painel(env) {
 const publico = {
   'GET loja': async x => { x.depois(limpa(x.env)); return loja(x.env); },
   async 'POST reservar'(x) {
-    const { car, dia, m, id } = x.b, nome = limpo(x.b.nome, 60), tel = String(x.b.tel ?? '').replace(/\D/g, ''), db = x.env.DB;
+    let { car, dia, m, id } = x.b; const nome = limpo(x.b.nome, 60), tel = String(x.b.tel ?? '').replace(/\D/g, ''), db = x.env.DB;
     if (nome.length < 2) throw new Erro('Escreva o seu nome.');
     if (!/^[1-9]\d9\d{8}$/.test(tel)) throw new Erro('Escreva o número com o DDD. Exemplo: (81) 90000-0000');
     if ((await conta(x.env))?.estado !== 'ok') throw new Erro('O pagamento está fora do ar. Chame a barbearia no WhatsApp.', 503);
@@ -35,10 +36,11 @@ const publico = {
     const k = await cfg(db), p = pedido(car, k.precos, k.off);
     if (!p) throw new Erro('Um dos serviços mudou. Escolha de novo.', 409);
     await limpa(x.env);
-    if (!await valeHora(db, dia, m)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
+    if (p.produto) { dia = PROD; m = Date.now() * 100 + Math.floor(Math.random() * 100); } // compra só de produto: não ocupa horário
+    else if (!await valeHora(db, dia, m)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
     const velha = await pega(db, id);
     if (velha?.status === 'espera') {
-      if (velha.dia === dia && velha.m === m && velha.valor === p.valor && velha.itens === JSON.stringify(p.itens) && velha.expira > Date.now() + 6e4) {
+      if (velha.dia === dia && (p.produto || velha.m === m) && velha.valor === p.valor && velha.itens === JSON.stringify(p.itens) && velha.expira > Date.now() + 6e4) {
         await db.prepare('UPDATE reservas SET nome=?,tel=? WHERE id=?').bind(nome, tel, velha.id).run(); return publica(await pega(db, velha.id));
       }
       const u = await db.prepare("UPDATE reservas SET status='desistiu' WHERE id=? AND status='espera'").bind(velha.id).run();
@@ -86,7 +88,7 @@ const publico = {
   },
   async 'POST trocar'(x) {
     const r = await pega(x.env.DB, x.b.id), c = relogio();
-    if (r?.status !== 'pago' || r.dia < c.hoje || (r.dia === c.hoje && r.m <= c.min)) throw new Erro('Esse horário não pode mais ser trocado. Chame a barbearia no WhatsApp.', 409);
+    if (r?.status !== 'pago' || r.dia === PROD || r.dia < c.hoje || (r.dia === c.hoje && r.m <= c.min)) throw new Erro('Esse horário não pode mais ser trocado. Chame a barbearia no WhatsApp.', 409);
     await limite(x.env.DB, 'tr-' + r.id, 6, 86400);
     await limpa(x.env); await mudaHora(x.env, r, x.b.dia, x.b.m, 10);
     return publica(await pega(x.env.DB, r.id));
@@ -126,7 +128,7 @@ async function sessao(x) {
 async function aberta(x) {
   const r = await pega(x.env.DB, x.b.id);
   if (r?.status === 'pago') throw new Erro('Este horário já está pago.', 409, 'pago');
-  if (r?.status !== 'espera' || r.expira < Date.now()) throw new Erro('O tempo acabou. Escolha o horário de novo.', 410);
+  if (r?.status !== 'espera' || r.expira < Date.now()) throw new Erro('O tempo acabou. Comece de novo.', 410);
   return r;
 }
 const base = (x, r) => ({ transaction_amount: r.valor, description: 'Barbearia Leão Arte: ' + JSON.parse(r.itens).map(i => i.n).join(' + ').slice(0, 180), external_reference: r.id, notification_url: x.env.BASE + '/api/mp/aviso?source_news=webhooks', payer: { email: `cliente.${r.tel}@agencianitro.com.br`, first_name: r.nome.split(' ')[0] } });
@@ -143,7 +145,7 @@ const privado = {
   async 'POST voltar'(x) { const r = await dele(x); if (r.devolvido) throw new Erro('O dinheiro já foi devolvido. Não dá para voltar.', 409); await troca(x, r, 'pago', ['atendido', 'faltou']); return painel(x.env); },
   async 'POST faltou'(x) {
     const r = await dele(x), c = relogio();
-    if (r.dia > c.hoje || (r.dia === c.hoje && r.m > c.min)) throw new Erro('Ainda não deu a hora desse cliente.', 409);
+    if (r.dia === PROD || r.dia > c.hoje || (r.dia === c.hoje && r.m > c.min)) throw new Erro('Ainda não deu a hora desse cliente.', 409);
     if (r.status !== 'faltou') await troca(x, r, 'faltou', ['pago']);
     let aviso = '';
     if (r.pago_id && !r.devolvido) try { await devolve(x.env, r.pago_id, centavos(r.valor / 2)); } catch { aviso = 'Marcado, mas a devolução não passou. Abra o cliente e tente de novo.'; }
@@ -157,7 +159,7 @@ const privado = {
     await troca(x, r, 'cancelado', ['pago', 'espera']); await cancelaPendentes(x.env, r.id);
     return painel(x.env);
   },
-  async 'POST mover'(x) { const r = await dele(x); if (!['pago', 'espera'].includes(r.status)) throw new Erro('Esse horário não pode ser mudado.', 409); await mudaHora(x.env, r, x.b.dia, x.b.m, -1); return painel(x.env); },
+  async 'POST mover'(x) { const r = await dele(x); if (r.dia === PROD || !['pago', 'espera'].includes(r.status)) throw new Erro('Esse horário não pode ser mudado.', 409); await mudaHora(x.env, r, x.b.dia, x.b.m, -1); return painel(x.env); },
   async 'POST bloquear'(x) {
     const dia = horaOk(x), ms = [...new Set(x.b.ms)].filter(minuto).slice(0, 48), db = x.env.DB;
     if (ms.length) await db.batch(ms.map(m => x.b.on ? db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'b')").bind(dia, m) : db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='b'").bind(dia, m)));
