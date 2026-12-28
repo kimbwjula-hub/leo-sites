@@ -24,6 +24,8 @@ const T=[[540,720],[840,1140]],H0=[[],[T[1]],T,T,T,T,T],DN=['Domingo','Segunda',
 async function api(rota,b){let r;try{r=await fetch('/api/'+rota,b===undefined?{cache:'no-store'}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})}catch{throw Object.assign(new Error('Sem internet. Confira e tente de novo.'),{st:0})}
  const j=await r.json().catch(()=>({erro:'Algo deu errado. Tente de novo.'}));if(!r.ok){if(j.sair&&MODO=='b'&&iniciou)location.reload();throw Object.assign(new Error(j.erro||'Algo deu errado. Tente de novo.'),{st:r.status,cod:j.cod})}return j}
 const GN={a:'Avulsos',c:'Combos',f:'Pai e filhos',p:'Produtos'};let H=[[],[],[],[],[],[],[]],AG=[0,0,0,0,0,0,0],FE={on:false,h:[]},iniciou=false,INI;
+/* link de criar senha vale mesmo para quem já está dentro */
+if(MODO=='b'&&new URLSearchParams(location.search).get('convite'))await entrar();
 for(;;)try{INI=await api(MODO=='b'?'painel':'loja');break}catch(e){if(e.st==401){await entrar();continue}await foraDoAr(e)}
 const ag=new Date(INI.hoje+'T12:00:00'),hj=ag.getDay(),mn=INI.min;ag.setHours(0,mn);
 const hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),mes=(d,t='long')=>d.toLocaleDateString('pt-BR',{month:t}).replace('.','');
