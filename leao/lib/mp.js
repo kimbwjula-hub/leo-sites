@@ -10,7 +10,7 @@ export async function conectar(env, sessao) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM mp_state WHERE expira<?').bind(Date.now()),
     env.DB.prepare('INSERT INTO mp_state (hash,sessao,verificador,expira) VALUES (?,?,?,?)').bind(await sha(state), sessao, ver, Date.now() + 6e5)]);
-  const u = new URL(env.MP_AUTH || 'https://auth.mercadopago.com/authorization');
+  const u = new URL(env.MP_AUTH || 'https://auth.mercadopago.com.br/authorization');
   u.search = new URLSearchParams({ client_id: env.MP_APP_ID, response_type: 'code', platform_id: 'mp', state, redirect_uri: volta(env) });
   if (ver) { u.searchParams.set('code_challenge', b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)))); u.searchParams.set('code_challenge_method', 'S256'); }
   return u.toString();
