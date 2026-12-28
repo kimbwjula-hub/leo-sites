@@ -35,7 +35,7 @@ D.forEach(o=>o.fe=feriado(o.iso));
 const abre=o=>o.fe?(FE.on?FE.h:[]):H[o.d.getDay()],base=o=>(o.fe||AG[o.d.getDay()]?abre(o):[]).flatMap(f=>{const v=[];for(let m=f[0];m<f[1];m+=30)v.push(m);return v});
 const todos=o=>[...new Set([...base(o),...(ext[o.i]||[])])].sort((a,b)=>a-b).map(m=>({m,t:m<720?0:m<1080?1:2}));
 const oc=(i,m,id)=>B.find(r=>r.i==i&&r.m==m&&r.id!=id&&OC.includes(r.s))||(MODO=='c'&&livre0[i+'-'+m]&&!B.some(r=>r.i==i&&r.m==m&&r.id==id&&OC.includes(r.s))?{s:'pago'}:undefined),passou=(o,m)=>!o.i&&m<=agora()+10;
-const lv=(o,t,id=ped.id)=>todos(o).filter(x=>(t==null||x.t==t)&&!passou(o,x.m)&&!blk[o.i+'-'+x.m]&&!oc(o.i,x.m,id)),dias=()=>D.slice(0,31).filter(o=>lv(o).length);
+const lv=(o,t,id=ped.id)=>todos(o).filter(x=>(t==null||x.t==t)&&!passou(o,x.m)&&!blk[o.i+'-'+x.m]&&!oc(o.i,x.m,id)),dias=()=>D.filter(o=>lv(o).length);
 const quando=o=>o.i==0?'Hoje':o.i==1?'Amanhã':DN[o.d.getDay()],por=o=>`${quando(o)}, ${o.d.getDate()} de ${mes(o.d)}`;
 const hx=m=>(m/60|0)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
 const est=()=>{const w=abre(D[0]),a=w.find(f=>mn>=f[0]&&mn<f[1]);if(a)return[1,`Aberto agora, até ${hx(a[1])}`];const p=w.find(f=>f[0]>mn);if(p)return[0,`Abre hoje às ${hx(p[0])}`];const o=D.slice(1).find(o=>abre(o).length);return[0,o?`Abre ${quando(o).toLowerCase()} às ${hx(abre(o)[0][0])}`:'Fechado']};
@@ -253,7 +253,7 @@ let mais=0,vivo=null;const resumo=()=>`<p class="rz">${itens().map(i=>esc(i.n)).
 const some=()=>{diz('Esse horário acabou de ser fechado. Escolha outro.')};
 function f2(){ped.o=ped.t=ped.m=null;
  f(1,fecha,`${resumo()}<h1>Escolha o dia</h1><div id="di"></div>`);
- vivo=()=>{const el=$('#di');if(!el)return;const dd=dias(),p=dd[0],nd=o=>o.i<2?quando(o):DN[o.d.getDay()],h=p?`<div class="dz">${dd.slice(0,mais?31:6).map((o,x)=>`<button data-d="${o.i}"${x?'':' class="pt1"'}>${nd(o)}<b>${o.d.getDate()}</b>${mes(o.d)}</button>`).join('')}</div>${dd.length>6&&!mais?'<button class="mai" data-mais>Ver mais dias</button>':''}${chega()}`:'<p class="dm">Nenhum dia aberto agora. Chame a barbearia no WhatsApp.</p>';if(el._h!=h){el.innerHTML=h;el._h=h}};
+ vivo=()=>{const el=$('#di');if(!el)return;const dd=dias(),p=dd[0],nd=o=>o.i<2?quando(o):DN[o.d.getDay()],bd1=(o,x)=>`<button data-d="${o.i}"${x?'':' class="pt1"'}>${nd(o)}<b>${o.d.getDate()}</b>${mes(o.d)}</button>`,ms=[...new Set(dd.map(o=>o.iso.slice(0,7)))],h=p?`${mais?ms.map(m=>`<h3 class="mz">${mes(dd.find(o=>o.iso.startsWith(m)).d).replace(/^./,c=>c.toUpperCase())}</h3><div class="dz">${dd.map((o,x)=>o.iso.startsWith(m)?bd1(o,x):'').join('')}</div>`).join(''):`<div class="dz">${dd.slice(0,6).map(bd1).join('')}</div>`}${dd.length>6&&!mais?'<button class="mai" data-mais>Ver mais dias</button>':''}${chega()}`:'<p class="dm">Nenhum dia aberto agora. Chame a barbearia no WhatsApp.</p>';if(el._h!=h){el.innerHTML=h;el._h=h}};
  vivo();atualiza();$('#di').onclick=e=>{const b=e.target.closest('button');if(!b)return;if('mais' in b.dataset){mais=1;return vivo()}ped.o=D[b.dataset.d];fp()}}
 function fp(){ped.t=ped.m=null;f(2,f2,`${resumo()}<h1>Qual período?</h1><div class="pl" id="bp"></div>`);
  vivo=()=>{const el=$('#bp');if(!el)return;const h=PE.map((p,t)=>{const l=lv(ped.o,t);return `<button data-p="${t}"${l.length?'':' disabled'}>${I(p[1])}<b>${p[0]}</b><small>${l.length?`${l.length} ${l.length>1?'livres':'livre'}`:'sem vaga'}</small>${l.length?I('dir'):''}</button>`}).join('');if(el._h!=h){el.innerHTML=h;el._h=h}};

@@ -3,7 +3,7 @@ import { chama, conta } from './mp.js';
 import { catalogo, GRUPOS } from './catalogo.js';
 import { feriado } from '../site/feriados.js';
 
-export const RESERVA = 5 * 6e4, FOLGA = 6e4, DIAS = 62, DIAS_CLIENTE = 31;
+export const RESERVA = 5 * 6e4, FOLGA = 6e4, DIAS = 62, DIAS_CLIENTE = 62;
 const cheia = e => /UNIQUE|constraint/i.test(String(e?.message || e));
 export const centavos = v => Math.round(v * 100) / 100;
 
