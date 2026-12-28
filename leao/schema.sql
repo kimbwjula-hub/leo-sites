@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS fotos (id TEXT PRIMARY KEY, ordem INTEGER NOT NULL, arq TEXT, dado TEXT);
+CREATE TABLE IF NOT EXISTS horarios (dia TEXT NOT NULL, m INTEGER NOT NULL, tipo TEXT NOT NULL, PRIMARY KEY (dia, m, tipo));
+CREATE TABLE IF NOT EXISTS reservas (id TEXT PRIMARY KEY, dia TEXT NOT NULL, m INTEGER NOT NULL, nome TEXT NOT NULL, tel TEXT NOT NULL, itens TEXT NOT NULL, valor REAL NOT NULL, forma TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, criado INTEGER NOT NULL, expira INTEGER NOT NULL, ip TEXT, pago_id TEXT, pago_em INTEGER, devolvido REAL NOT NULL DEFAULT 0, visto INTEGER NOT NULL DEFAULT 0);
+CREATE UNIQUE INDEX IF NOT EXISTS vaga_unica ON reservas (dia, m) WHERE status IN ('espera','pago','atendido','faltou');
+CREATE INDEX IF NOT EXISTS reservas_status ON reservas (status, expira);
+CREATE TABLE IF NOT EXISTS pagamentos (id TEXT PRIMARY KEY, reserva TEXT NOT NULL, forma TEXT NOT NULL, status TEXT NOT NULL, valor REAL NOT NULL, devolvido REAL NOT NULL DEFAULT 0, qr TEXT, qr64 TEXT, criado INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS pagamentos_reserva ON pagamentos (reserva);
+CREATE TABLE IF NOT EXISTS senha (id INTEGER PRIMARY KEY CHECK (id = 1), sal TEXT, hash TEXT, convite TEXT, convite_expira INTEGER);
+CREATE TABLE IF NOT EXISTS sessoes (hash TEXT PRIMARY KEY, expira INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tentativas (k TEXT PRIMARY KEY, n INTEGER NOT NULL, expira INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mp_conta (id INTEGER PRIMARY KEY CHECK (id = 1), user_id TEXT NOT NULL, nome TEXT, public_key TEXT, access_enc TEXT NOT NULL, refresh_enc TEXT, escopo TEXT, expira INTEGER NOT NULL, estado TEXT NOT NULL DEFAULT 'ok', renovando INTEGER NOT NULL DEFAULT 0, criado INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mp_state (hash TEXT PRIMARY KEY, sessao TEXT NOT NULL, verificador TEXT, expira INTEGER NOT NULL);
+INSERT OR IGNORE INTO config VALUES ('H', '[[],[[840,1140]],[[540,720],[840,1140]],[[540,720],[840,1140]],[[540,720],[840,1140]],[[540,720],[840,1140]],[[540,720],[840,1140]]]');
+INSERT OR IGNORE INTO config VALUES ('precos', '{}');
+INSERT OR IGNORE INTO config VALUES ('off', '{}');
+INSERT OR IGNORE INTO fotos VALUES ('f3',1,'f3',NULL),('cb',2,'cb',NULL),('barba',3,'barba',NULL),('corte',4,'corte',NULL),('pf',5,'pf',NULL),('cs',6,'cs',NULL),('f4',7,'f4',NULL);
+INSERT OR IGNORE INTO senha (id) VALUES (1);

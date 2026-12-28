@@ -1,0 +1,12 @@
+name = "leaoarte-app"
+pages_build_output_dir = "site"
+compatibility_date = "2025-01-01"
+
+[vars]
+BASE = "https://leaoarte-app.pages.dev"
+MP_APP_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "leaoarte"
+database_id = "PREENCHER"

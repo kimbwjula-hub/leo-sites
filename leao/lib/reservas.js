@@ -1,0 +1,88 @@
+import { Erro, relogio, maisDias, semana } from './base.js';
+import { chama, conta } from './mp.js';
+
+export const RESERVA = 10 * 6e4, FOLGA = 2 * 6e4, DIAS = 16;
+const cheia = e => /UNIQUE|constraint/i.test(String(e?.message || e));
+export const centavos = v => Math.round(v * 100) / 100;
+
+export async function cfg(db) {
+  const { results } = await db.prepare('SELECT k,v FROM config').all(), o = {};
+  for (const r of results) o[r.k] = JSON.parse(r.v);
+  return { H: o.H, precos: o.precos || {}, off: o.off || {} };
+}
+export const guarda = (db, k, v) => db.prepare('INSERT INTO config (k,v) VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, JSON.stringify(v)).run();
+export const pega = (db, id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? db.prepare('SELECT * FROM reservas WHERE id=?').bind(id).first() : null;
+
+/* O horário existe, está aberto e ainda não passou? (se está ocupado, quem decide é o índice único do banco) */
+export async function valeHora(db, dia, m, folga = 10) {
+  const r = relogio();
+  if (typeof dia !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(dia) || !Number.isInteger(m)) return false;
+  if (dia < r.hoje || dia > maisDias(r.hoje, DIAS - 1) || (dia === r.hoje && m <= r.min + folga)) return false;
+  const { H } = await cfg(db), { results } = await db.prepare('SELECT tipo FROM horarios WHERE dia=? AND m=?').bind(dia, m).all(), t = results.map(x => x.tipo);
+  return !t.includes('b') && (t.includes('e') || H[semana(dia)].some(f => m >= f[0] && m < f[1] && (m - f[0]) % 30 === 0));
+}
+
+export async function mudaHora(env, r, dia, m, folga) {
+  if (!await valeHora(env.DB, dia, m, folga)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
+  try { await env.DB.prepare('UPDATE reservas SET dia=?,m=? WHERE id=?').bind(dia, m, r.id).run(); } catch (e) { if (cheia(e)) throw new Erro('Alguém acabou de marcar esse horário. Escolha outro.', 409); throw e; }
+}
+
+/* ---------- dinheiro ---------- */
+export async function devolve(env, pid, valor) {
+  const p = await env.DB.prepare('SELECT * FROM pagamentos WHERE id=?').bind(String(pid)).first();
+  if (!p) throw new Erro('Pagamento não encontrado.', 404);
+  valor = centavos(Math.min(valor, p.valor - p.devolvido));
+  if (valor <= 0) return p.devolvido;
+  await chama(env, 'POST', `/v1/payments/${p.id}/refunds`, valor < p.valor ? { amount: valor } : {}, `dev-${p.id}-${Math.round((p.devolvido + valor) * 100)}`);
+  const total = centavos(p.devolvido + valor);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE pagamentos SET devolvido=MAX(devolvido,?) WHERE id=?').bind(total, p.id),
+    env.DB.prepare('UPDATE reservas SET devolvido=MAX(devolvido,?) WHERE pago_id=?').bind(total, p.id)]);
+  return total;
+}
+
+/* Fonte da verdade: o pagamento lido direto no Mercado Pago. Serve para o aviso automático e para a conferência. */
+export async function confere(env, pid) {
+  const p = await chama(env, 'GET', '/v1/payments/' + encodeURIComponent(pid));
+  return registra(env, p);
+}
+export async function registra(env, p) {
+  const db = env.DB, r = await pega(db, p.external_reference);
+  if (!r) return null;
+  const id = String(p.id), forma = p.payment_method_id === 'pix' ? 'Pix' : 'cartão', c = await conta(env);
+  if (p.collector_id && c && String(p.collector_id) !== c.user_id) return null;
+  const dev = centavos(p.transaction_amount_refunded || 0), tx = p.point_of_interaction?.transaction_data;
+  await db.prepare('INSERT INTO pagamentos (id,reserva,forma,status,valor,devolvido,qr,qr64,criado) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9) ON CONFLICT(id) DO UPDATE SET status=?4,devolvido=MAX(devolvido,?6)')
+    .bind(id, r.id, forma, p.status, p.transaction_amount, dev, tx?.qr_code || null, tx?.qr_code_base64 || null, Date.now()).run();
+  if (r.pago_id === id) { if (dev > r.devolvido || p.status === 'charged_back') await db.prepare('UPDATE reservas SET devolvido=? WHERE id=?').bind(p.status === 'charged_back' ? r.valor : dev, r.id).run(); return pega(db, r.id); }
+  if (p.status !== 'approved') return r;
+  let ok = false;
+  if (p.currency_id === 'BRL' && p.transaction_amount >= r.valor) try {
+    ok = !!(await db.prepare("UPDATE reservas SET status='pago',forma=?,pago_id=?,pago_em=? WHERE id=? AND status IN ('espera','expirou') AND pago_id IS NULL").bind(forma, id, Date.now(), r.id).run()).meta.changes;
+  } catch (e) { if (!cheia(e)) throw e; }
+  if (!ok) { // pagou duas vezes, ou pagou depois que o horário foi embora: devolve tudo
+    const n = await pega(db, r.id);
+    if (n.pago_id !== id) { await devolve(env, id, p.transaction_amount); if (n.status === 'expirou' && !n.pago_id) await db.prepare("UPDATE reservas SET status='perdeu',devolvido=? WHERE id=?").bind(p.transaction_amount, n.id).run(); }
+  }
+  return pega(db, r.id);
+}
+
+async function cancelaMp(env, pid) {
+  try { await registra(env, await chama(env, 'PUT', '/v1/payments/' + pid, { status: 'cancelled' })); } catch { await confere(env, pid).catch(() => {}); }
+}
+export async function cancelaPendentes(env, rid, menos) {
+  const { results } = await env.DB.prepare("SELECT id FROM pagamentos WHERE reserva=? AND status IN ('pending','in_process') AND id<>?").bind(rid, menos || '').all();
+  for (const p of results) await cancelaMp(env, p.id);
+}
+
+/* Quem não pagou em 10 minutos perde a vaga. Antes de soltar, confere no Mercado Pago se o dinheiro caiu. */
+export async function limpa(env) {
+  const db = env.DB, { results } = await db.prepare("SELECT id FROM reservas WHERE status='espera' AND expira<? LIMIT 8").bind(Date.now() - FOLGA).all();
+  for (const r of results) {
+    const { results: ps } = await db.prepare("SELECT id FROM pagamentos WHERE reserva=? AND status IN ('pending','in_process')").bind(r.id).all();
+    for (const p of ps) await confere(env, p.id).catch(() => {});
+    const u = await db.prepare("UPDATE reservas SET status='expirou' WHERE id=? AND status='espera'").bind(r.id).run();
+    if (u.meta.changes) for (const p of ps) await cancelaMp(env, p.id);
+  }
+}
+export const tentaInserir = async st => { try { await st.run(); return true; } catch (e) { if (cheia(e)) return false; throw e; } };
