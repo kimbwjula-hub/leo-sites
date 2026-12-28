@@ -188,6 +188,16 @@ const privado = {
     await db.batch([['H', H], ['AG', AG.map((v, d) => v && H[d].length ? 1 : 0)], ['feito', 1]].map(([k, v]) => db.prepare('INSERT INTO config (k,v) VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, JSON.stringify(v))));
     return painel(x.env);
   },
+  // Dia especial: só estas horas abrem (lista vazia = não atende; sem lista = volta ao horário da semana).
+  async 'POST especial'(x) {
+    const dia = horaOk(x), db = x.env.DB, k = await cfg(db), todas = Array.from({ length: 48 }, (_, i) => i * 30), seg = todas.filter(m => naFaixa(k, dia, m));
+    const ab = Array.isArray(x.b.abertas) ? todas.filter(m => x.b.abertas.includes(m)) : seg, normal = ab.length === seg.length && ab.every(m => seg.includes(m));
+    const poe = (l, t) => db.prepare("INSERT OR IGNORE INTO horarios (dia,m,tipo) SELECT ?1,value,?3 FROM json_each(?2)").bind(dia, JSON.stringify(l), t);
+    await db.batch([db.prepare('DELETE FROM horarios WHERE dia=?').bind(dia), ...(normal ? [] : [poe(ab.filter(m => !seg.includes(m)), 'e'), poe(todas.filter(m => !ab.includes(m)), 'b')])]);
+    const { results } = await db.prepare("SELECT DISTINCT m FROM reservas WHERE dia=? AND status='espera'").bind(dia).all();
+    for (const r of results) if (!ab.includes(r.m)) await derruba(x.env, dia, r.m);
+    return painel(x.env);
+  },
   async 'POST horas'(x) {
     const { d, h } = x.b, k = await cfg(x.env.DB);
     if (!(Number.isInteger(d) && d >= 0 && d < 8) || !faixaOk(h)) throw new Erro('Confira as horas.');
