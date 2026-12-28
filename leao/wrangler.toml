@@ -1,9 +1,9 @@
-name = "leaoarte-app"
+name = "leaoarte"
 pages_build_output_dir = "site"
 compatibility_date = "2025-01-01"
 
 [vars]
-BASE = "https://leaoarte-app.pages.dev"
+BASE = "https://leaoarte.pages.dev"
 MP_APP_ID = "1996818237235121"
 
 [[d1_databases]]
