@@ -146,10 +146,8 @@ const privado = {
   async 'POST faltou'(x) {
     const r = await dele(x), c = relogio();
     if (r.dia === PROD || r.dia > c.hoje || (r.dia === c.hoje && r.m > c.min)) throw new Erro('Ainda não deu a hora desse cliente.', 409);
-    if (r.status !== 'faltou') await troca(x, r, 'faltou', ['pago']);
-    let aviso = '';
-    if (r.pago_id && !r.devolvido) try { await devolve(x.env, r.pago_id, centavos(r.valor / 2)); } catch { aviso = 'Marcado, mas a devolução não passou. Abra o cliente e tente de novo.'; }
-    return { ...await painel(x.env), aviso };
+    await troca(x, r, 'faltou', ['pago']); // quem falta não recebe o dinheiro de volta
+    return painel(x.env);
   },
   async 'POST recebi'(x) { const r = await dele(x); await troca(x, r, 'pago', ['espera', 'expirou']); await x.env.DB.prepare("UPDATE reservas SET forma='direto' WHERE id=? AND pago_id IS NULL").bind(r.id).run(); x.depois(cancelaPendentes(x.env, r.id)); return painel(x.env); },
   async 'POST cancelar'(x) {
