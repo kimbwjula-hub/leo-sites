@@ -2,7 +2,7 @@ import { Erro, relogio, maisDias, semana } from './base.js';
 import { chama, conta } from './mp.js';
 import { feriado } from '../site/feriados.js';
 
-export const RESERVA = 10 * 6e4, FOLGA = 2 * 6e4, DIAS = 62, DIAS_CLIENTE = 31;
+export const RESERVA = 5 * 6e4, FOLGA = 6e4, DIAS = 62, DIAS_CLIENTE = 31;
 const cheia = e => /UNIQUE|constraint/i.test(String(e?.message || e));
 export const centavos = v => Math.round(v * 100) / 100;
 
@@ -30,6 +30,15 @@ export async function valeHora(db, dia, m, folga = 10, dias = DIAS_CLIENTE) {
 export async function mudaHora(env, r, dia, m, folga) {
   if (!await valeHora(env.DB, dia, m, folga, DIAS)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
   try { await env.DB.prepare('UPDATE reservas SET dia=?,m=? WHERE id=?').bind(dia, m, r.id).run(); } catch (e) { if (cheia(e)) throw new Erro('Alguém acabou de marcar esse horário. Escolha outro.', 409); throw e; }
+  if (r.status === 'pago') await derruba(env, dia, m, r.id);
+}
+
+/* O horário é de quem pagar primeiro. Enquanto ninguém paga, ele continua livre para todos. */
+export const ocupada = async (db, dia, m, menos) => !!await db.prepare("SELECT 1 FROM reservas WHERE dia=? AND m=? AND id<>? AND status IN ('pago','atendido','faltou')").bind(dia, m, menos || '').first();
+/* Alguém pagou ou o barbeiro bloqueou: quem ainda não pagou perde a vaga e o Pix é cancelado antes de ser pago. */
+export async function derruba(env, dia, m, menos) {
+  const { results } = await env.DB.prepare("UPDATE reservas SET status='perdeu' WHERE dia=? AND m=? AND id<>? AND status='espera' RETURNING id").bind(dia, m, menos || '').all();
+  for (const r of results) await cancelaPendentes(env, r.id).catch(() => {});
 }
 
 /* ---------- dinheiro ---------- */
@@ -65,9 +74,10 @@ export async function registra(env, p) {
   if (p.currency_id === 'BRL' && p.transaction_amount >= r.valor) try {
     ok = !!(await db.prepare("UPDATE reservas SET status='pago',forma=?,pago_id=?,pago_em=? WHERE id=? AND status IN ('espera','expirou') AND pago_id IS NULL").bind(forma, id, Date.now(), r.id).run()).meta.changes;
   } catch (e) { if (!cheia(e)) throw e; }
-  if (!ok) { // pagou duas vezes, ou pagou depois que o horário foi embora: devolve tudo
+  if (ok) await derruba(env, r.dia, r.m, r.id);
+  else { // pagou duas vezes, ou outra pessoa pagou antes: devolve tudo
     const n = await pega(db, r.id);
-    if (n.pago_id !== id) { await devolve(env, id, p.transaction_amount); if (n.status === 'expirou' && !n.pago_id) await db.prepare("UPDATE reservas SET status='perdeu',devolvido=? WHERE id=?").bind(p.transaction_amount, n.id).run(); }
+    if (n.pago_id !== id) { await devolve(env, id, p.transaction_amount); if (['espera', 'expirou', 'perdeu'].includes(n.status) && !n.pago_id) await db.prepare("UPDATE reservas SET status='perdeu',devolvido=? WHERE id=?").bind(p.transaction_amount, n.id).run(); }
   }
   return pega(db, r.id);
 }
@@ -80,7 +90,7 @@ export async function cancelaPendentes(env, rid, menos) {
   for (const p of results) await cancelaMp(env, p.id);
 }
 
-/* Quem não pagou em 10 minutos perde a vaga. Antes de soltar, confere no Mercado Pago se o dinheiro caiu. */
+/* O Pix mostra 5 minutos; com 6, sai da agenda. Antes de soltar, confere no Mercado Pago se o dinheiro caiu. */
 export async function limpa(env) {
   const db = env.DB, { results } = await db.prepare("SELECT id FROM reservas WHERE status='espera' AND expira<? LIMIT 8").bind(Date.now() - FOLGA).all();
   for (const r of results) {
@@ -90,4 +100,3 @@ export async function limpa(env) {
     if (u.meta.changes) for (const p of ps) await cancelaMp(env, p.id);
   }
 }
-export const tentaInserir = async st => { try { await st.run(); return true; } catch (e) { if (cheia(e)) return false; throw e; } };

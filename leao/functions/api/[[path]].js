@@ -1,7 +1,7 @@
 import { Erro, json, sorteia, sha, igual, hmac, hashSenha, relogio, maisDias, limite } from '../../lib/base.js';
 import { pedido, TODOS } from '../../lib/catalogo.js';
 import { conectar, retorno, chama, conta } from '../../lib/mp.js';
-import { RESERVA, DIAS, cfg, guarda, pega, valeHora, naFaixa, mudaHora, devolve, confere, registra, cancelaPendentes, limpa, tentaInserir, centavos } from '../../lib/reservas.js';
+import { RESERVA, DIAS, cfg, guarda, pega, valeHora, naFaixa, ocupada, derruba, mudaHora, devolve, confere, registra, cancelaPendentes, limpa } from '../../lib/reservas.js';
 
 const PROD = 'produto';
 const COOKIE = '__Host-leao', ANO = 180 * 864e5;
@@ -12,7 +12,7 @@ async function loja(env, quem) {
   const db = env.DB, c = relogio(), ate = maisDias(c.hoje, DIAS - 1);
   const [k, h, o, f, mp] = await Promise.all([cfg(db),
     db.prepare('SELECT dia,m,tipo FROM horarios WHERE dia BETWEEN ? AND ?').bind(c.hoje, ate).all(),
-    db.prepare("SELECT id,dia,m FROM reservas WHERE dia BETWEEN ? AND ? AND status IN ('espera','pago','atendido','faltou')").bind(c.hoje, ate).all(),
+    db.prepare("SELECT id,dia,m FROM reservas WHERE dia BETWEEN ? AND ? AND status IN ('pago','atendido','faltou')").bind(c.hoje, ate).all(),
     db.prepare('SELECT id,arq FROM fotos ORDER BY ordem').all(), conta(env)]);
   return { ...k, hoje: c.hoje, min: c.min, t: Date.now(), extra: h.results.filter(x => x.tipo === 'e').map(x => [x.dia, x.m]), bloq: h.results.filter(x => x.tipo === 'b').map(x => [x.dia, x.m]),
     ocup: quem ? undefined : o.results.map(x => [x.dia, x.m]), fotos: f.results.map(x => ({ id: x.id, src: x.arq ? `/img/${x.arq}.webp` : `/api/foto/${x.id}` })),
@@ -20,8 +20,8 @@ async function loja(env, quem) {
 }
 async function painel(env) {
   const db = env.DB, l = await loja(env, 'b'), mp = await conta(env);
-  const { results } = await db.prepare("SELECT * FROM reservas WHERE (dia BETWEEN ? AND ? AND status IN ('espera','pago','atendido','faltou','expirou')) OR (dia='produto' AND (status='pago' OR (status IN ('espera','atendido','expirou') AND criado>?))) ORDER BY dia,m").bind(l.hoje, maisDias(l.hoje, DIAS - 1), Date.now() - 864e5).all();
-  return { ...l, B: results.map(publica), mp: mp ? { nome: mp.nome, estado: mp.estado } : null, mpPronto: !!(env.MP_APP_ID && env.MP_CLIENT_SECRET) };
+  const { results } = await db.prepare("SELECT *, EXISTS(SELECT 1 FROM pagamentos p WHERE p.reserva=reservas.id AND p.status='pending') pend FROM reservas WHERE (dia BETWEEN ? AND ? AND status IN ('espera','pago','atendido','faltou','expirou')) OR (dia='produto' AND (status='pago' OR (status IN ('espera','atendido','expirou') AND criado>?))) ORDER BY dia,m").bind(l.hoje, maisDias(l.hoje, DIAS - 1), Date.now() - 864e5).all();
+  return { ...l, B: results.map(r => ({ ...publica(r), px: !!r.pend, nv: r.status === 'pago' && !!r.pago_id && !r.visto })), mp: mp ? { nome: mp.nome, estado: mp.estado } : null, mpPronto: !!(env.MP_APP_ID && env.MP_CLIENT_SECRET) };
 }
 
 /* ---------- cliente ---------- */
@@ -37,7 +37,7 @@ const publico = {
     if (!p) throw new Erro('Um dos serviços mudou. Escolha de novo.', 409);
     await limpa(x.env);
     if (p.produto) { dia = PROD; m = Date.now() * 100 + Math.floor(Math.random() * 100); } // compra só de produto: não ocupa horário
-    else if (!await valeHora(db, dia, m)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
+    else if (!await valeHora(db, dia, m) || await ocupada(db, dia, m)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
     const velha = await pega(db, id);
     if (velha?.status === 'espera') {
       if (velha.dia === dia && (p.produto || velha.m === m) && velha.valor === p.valor && velha.itens === JSON.stringify(p.itens) && velha.expira > Date.now() + 6e4) {
@@ -47,15 +47,15 @@ const publico = {
       if (u.meta.changes) await cancelaPendentes(x.env, velha.id);
     }
     const ab = await db.prepare("SELECT COUNT(*) n FROM reservas WHERE status='espera' AND tel=?").bind(tel).first(), ai = await db.prepare("SELECT COUNT(*) n FROM reservas WHERE status='espera' AND ip=?").bind(x.ip).first();
-    if (ab.n >= 2 || ai.n >= 8) throw new Erro('Você já tem horários esperando pagamento. Pague um deles ou espere 10 minutos.', 429);
+    if (ab.n >= 2 || ai.n >= 30) throw new Erro('Você já tem horários esperando pagamento. Pague um deles ou espere 10 minutos.', 429);
     const nid = sorteia(), t = Date.now();
-    if (!await tentaInserir(db.prepare("INSERT INTO reservas (id,dia,m,nome,tel,itens,valor,status,criado,expira,ip) VALUES (?,?,?,?,?,?,?,'espera',?,?,?)").bind(nid, dia, m, nome, tel, JSON.stringify(p.itens), p.valor, t, t + RESERVA, x.ip))) throw new Erro('Alguém acabou de marcar esse horário. Escolha outro.', 409);
+    await (db.prepare("INSERT INTO reservas (id,dia,m,nome,tel,itens,valor,status,criado,expira,ip) VALUES (?,?,?,?,?,?,?,'espera',?,?,?)").bind(nid, dia, m, nome, tel, JSON.stringify(p.itens), p.valor, t, t + RESERVA, x.ip)).run();
     return publica(await pega(db, nid));
   },
   async 'POST pix'(x) {
     const r = await aberta(x), db = x.env.DB, ja = await db.prepare("SELECT * FROM pagamentos WHERE reserva=? AND forma='Pix' AND status='pending' AND qr IS NOT NULL").bind(r.id).first();
     if (ja) return { qr: ja.qr, img: ja.qr64, exp: r.expira };
-    // O Mercado Pago só aceita Pix com 30 minutos ou mais; a vaga é solta em 10 e o Pix é cancelado junto.
+    // O Mercado Pago só aceita Pix com 30 minutos ou mais; o sistema cancela o Pix aos 6 minutos.
     const p = await chama(x.env, 'POST', '/v1/payments', { ...base(x, r), payment_method_id: 'pix', date_of_expiration: new Date(Date.now() + 31 * 6e4 - 108e5).toISOString().replace('Z', '-03:00') }, 'pix-' + r.id);
     await registra(x.env, p);
     const t = p.point_of_interaction?.transaction_data;
@@ -122,6 +122,7 @@ async function aberta(x) {
   const r = await pega(x.env.DB, x.b.id);
   if (r?.status === 'pago') throw new Erro('Este horário já está pago.', 409, 'pago');
   if (r?.status !== 'espera' || r.expira < Date.now()) throw new Erro('O tempo acabou. Comece de novo.', 410);
+  if (r.dia !== PROD && await ocupada(x.env.DB, r.dia, r.m, r.id)) throw new Erro('Outra pessoa pagou primeiro. Escolha outro horário.', 410, 'perdeu');
   return r;
 }
 const base = (x, r) => ({ transaction_amount: r.valor, description: 'Barbearia Leão Arte: ' + JSON.parse(r.itens).map(i => i.n).join(' + ').slice(0, 180), external_reference: r.id, notification_url: x.env.BASE + '/api/mp/aviso?source_news=webhooks', payer: { email: `cliente.${r.tel}@agencianitro.com.br`, first_name: r.nome.split(' ')[0] } });
@@ -142,7 +143,8 @@ const privado = {
     await troca(x, r, 'faltou', ['pago']); // quem falta não recebe o dinheiro de volta
     return painel(x.env);
   },
-  async 'POST recebi'(x) { const r = await dele(x); await troca(x, r, 'pago', ['espera', 'expirou']); await x.env.DB.prepare("UPDATE reservas SET forma='direto' WHERE id=? AND pago_id IS NULL").bind(r.id).run(); x.depois(cancelaPendentes(x.env, r.id)); return painel(x.env); },
+  async 'POST recebi'(x) { const r = await dele(x); await troca(x, r, 'pago', ['espera', 'expirou']); await x.env.DB.prepare("UPDATE reservas SET forma='direto' WHERE id=? AND pago_id IS NULL").bind(r.id).run(); await cancelaPendentes(x.env, r.id); await derruba(x.env, r.dia, r.m, r.id); return painel(x.env); },
+  async 'POST visto'(x) { await x.env.DB.prepare("UPDATE reservas SET visto=1 WHERE status<>'espera' AND visto=0" + (x.b.id ? ' AND id=?' : '')).bind(...(x.b.id ? [String(x.b.id)] : [])).run(); return painel(x.env); },
   async 'POST cancelar'(x) {
     const r = await dele(x);
     if (!['pago', 'espera'].includes(r.status)) throw new Erro('Esse horário mudou. Olhe a lista de novo.', 409);
@@ -155,12 +157,13 @@ const privado = {
   async 'POST vagas'(x) {
     const dia = horaOk(x), db = x.env.DB, k = await cfg(db), li = l => [...new Set(Array.isArray(l) ? l : [])].filter(minuto).slice(0, 48);
     await limpa(x.env);
-    const { results } = await db.prepare("SELECT m FROM reservas WHERE dia=? AND status IN ('espera','pago','atendido','faltou')").bind(dia).all(), oc = new Set(results.map(r => r.m));
+    const { results } = await db.prepare("SELECT m FROM reservas WHERE dia=? AND status IN ('pago','atendido','faltou')").bind(dia).all(), oc = new Set(results.map(r => r.m));
     const ab = li(x.b.abre), pedidos = li(x.b.fecha), fe = pedidos.filter(m => !oc.has(m) && !ab.includes(m));
     if (!ab.length && !pedidos.length) throw new Erro('Nada mudou.');
     const q = [...ab.flatMap(m => [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='b'").bind(dia, m), ...(naFaixa(k, dia, m) ? [] : [db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'e')").bind(dia, m)])]),
       ...fe.flatMap(m => [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='e'").bind(dia, m), db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'b')").bind(dia, m)])];
     if (q.length) await db.batch(q);
+    for (const m of fe) await derruba(x.env, dia, m);
     return { ...await painel(x.env), aviso: fe.length < pedidos.length ? 'Um cliente marcou antes de você bloquear. Esse horário continua com ele.' : '' };
   },
   async 'POST horas'(x) {
