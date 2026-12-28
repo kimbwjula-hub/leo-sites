@@ -228,15 +228,6 @@ const privado = {
     await guarda(db, 'cat', [...cat].sort((a, b) => pos(a.id) - pos(b.id))); await guarda(db, 'sec', sec);
     return painel(x.env);
   },
-  async 'POST trocar-senha'(x) {
-    const db = x.env.DB, nova = String(x.b.nova ?? ''); await limite(db, 'tro-' + x.ip, 8, 900);
-    if (nova.length < 8 || nova.length > 200) throw new Erro('A senha precisa ter 8 letras ou números, no mínimo.');
-    const s = await db.prepare('SELECT * FROM senha WHERE id=1').first();
-    if (!s?.hash || !igual(await hashSenha(String(x.b.atual ?? '').slice(0, 200), s.sal), s.hash)) throw new Erro('A senha atual está errada.', 403);
-    const sal = sorteia();
-    await db.batch([db.prepare('UPDATE senha SET sal=?,hash=?,convite=NULL WHERE id=1').bind(sal, await hashSenha(nova, sal)), db.prepare('DELETE FROM sessoes WHERE hash<>?').bind(x.ses)]);
-    return {};
-  },
   async 'POST foto'(x) {
     const db = x.env.DB, d = jpeg(x.b.dado);
     if ((await db.prepare('SELECT COUNT(*) n FROM fotos WHERE ordem<1000000').first()).n >= 20) throw new Erro('Já tem 20 fotos. Remova uma antes.');
