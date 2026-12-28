@@ -137,6 +137,7 @@ const troca = async (x, r, para, de) => { let u; try { u = await x.env.DB.prepar
 const horaOk = x => { const { dia, m } = x.b, c = relogio(); if (!/^\d{4}-\d\d-\d\d$/.test(dia || '') || dia < c.hoje || dia > maisDias(c.hoje, DIAS - 1)) throw new Erro('Dia inválido.'); return dia; };
 const acha = (cat, id) => { const s = cat.find(y => y.id === id); if (!s) throw new Erro('Esse item não existe mais.', 404); return s; };
 function jpeg(d) { d = String(d || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(d) || d.length > 9e5) throw new Erro('Essa foto não serviu. Tente outra.'); return d.split(',')[1]; }
+const faixaOk = h => Array.isArray(h) && h.length <= 2 && h.every((f, i) => Array.isArray(f) && f.length === 2 && f.every(minuto) && f[0] < f[1] && (!i || f[0] > h[i - 1][1]));
 const minuto = m => Number.isInteger(m) && m >= 0 && m < 1440 && m % 30 === 0;
 const privado = {
   'GET painel': async x => { await limpa(x.env); return painel(x.env); },
@@ -180,9 +181,16 @@ const privado = {
     for (const m of fe) await derruba(x.env, dia, m);
     return { ...await painel(x.env), aviso: fe.length < pedidos.length ? 'Um cliente marcou antes de você bloquear. Esse horário continua com ele.' : '' };
   },
+  // Horário fixo: a semana inteira de uma vez.
+  async 'POST semana'(x) {
+    const { H, AG } = x.b, db = x.env.DB;
+    if (!Array.isArray(H) || H.length !== 7 || !H.every(faixaOk) || !Array.isArray(AG) || AG.length !== 7) throw new Erro('Confira as horas.');
+    await db.batch([['H', H], ['AG', AG.map((v, d) => v && H[d].length ? 1 : 0)], ['feito', 1]].map(([k, v]) => db.prepare('INSERT INTO config (k,v) VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, JSON.stringify(v))));
+    return painel(x.env);
+  },
   async 'POST horas'(x) {
     const { d, h } = x.b, k = await cfg(x.env.DB);
-    if (!(Number.isInteger(d) && d >= 0 && d < 8) || !Array.isArray(h) || h.length > 2 || !h.every((f, i) => Array.isArray(f) && f.length === 2 && f.every(minuto) && f[0] < f[1] && (!i || f[0] > h[i - 1][1]))) throw new Erro('Confira as horas.');
+    if (!(Number.isInteger(d) && d >= 0 && d < 8) || !faixaOk(h)) throw new Erro('Confira as horas.');
     if (d === 7) await guarda(x.env.DB, 'FE', { on: h.length > 0, h: h.length ? h : k.FE.h });
     else { k.H[d] = h; k.AG[d] = x.b.ag && h.length ? 1 : 0; await guarda(x.env.DB, 'H', k.H); await guarda(x.env.DB, 'AG', k.AG); }
     return painel(x.env);
