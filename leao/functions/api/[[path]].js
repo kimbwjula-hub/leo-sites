@@ -151,14 +151,17 @@ const privado = {
     return painel(x.env);
   },
   async 'POST mover'(x) { const r = await dele(x); if (r.dia === PROD || !['pago', 'espera'].includes(r.status)) throw new Erro('Esse horário não pode ser mudado.', 409); await mudaHora(x.env, r, x.b.dia, x.b.m, -1); return painel(x.env); },
-  // Abre ou bloqueia vários horários de uma vez.
+  // Abre e bloqueia vários horários de uma vez. Horário com cliente não muda.
   async 'POST vagas'(x) {
-    const dia = horaOk(x), ms = [...new Set(Array.isArray(x.b.ms) ? x.b.ms : [])].filter(minuto).slice(0, 48), db = x.env.DB, k = await cfg(db);
-    if (!ms.length) throw new Erro('Escolha pelo menos um horário.');
-    await db.batch(ms.flatMap(m => x.b.on
-      ? [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='b'").bind(dia, m), ...(naFaixa(k, dia, m) ? [] : [db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'e')").bind(dia, m)])]
-      : [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='e'").bind(dia, m), db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'b')").bind(dia, m)]));
-    return painel(x.env);
+    const dia = horaOk(x), db = x.env.DB, k = await cfg(db), li = l => [...new Set(Array.isArray(l) ? l : [])].filter(minuto).slice(0, 48);
+    await limpa(x.env);
+    const { results } = await db.prepare("SELECT m FROM reservas WHERE dia=? AND status IN ('espera','pago','atendido','faltou')").bind(dia).all(), oc = new Set(results.map(r => r.m));
+    const ab = li(x.b.abre), pedidos = li(x.b.fecha), fe = pedidos.filter(m => !oc.has(m) && !ab.includes(m));
+    if (!ab.length && !pedidos.length) throw new Erro('Nada mudou.');
+    const q = [...ab.flatMap(m => [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='b'").bind(dia, m), ...(naFaixa(k, dia, m) ? [] : [db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'e')").bind(dia, m)])]),
+      ...fe.flatMap(m => [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='e'").bind(dia, m), db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'b')").bind(dia, m)])];
+    if (q.length) await db.batch(q);
+    return { ...await painel(x.env), aviso: fe.length < pedidos.length ? 'Um cliente marcou antes de você bloquear. Esse horário continua com ele.' : '' };
   },
   async 'POST horas'(x) {
     const { d, h } = x.b, k = await cfg(x.env.DB);
