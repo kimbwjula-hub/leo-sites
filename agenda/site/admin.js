@@ -25,20 +25,27 @@ function folha(t, p, botao, cls, faz) {
 }
 /* ---------- lista ---------- */
 const sit = l => { if (l.estado !== 'ativa') return ['tv', 'Bloqueada']; if (!l.preco) return ['', 'Grátis']; const n = dias(D.hoje, l.vence); return n < 0 ? ['tv', 'Atrasada'] : n < 6 ? ['ta', n ? `Vence em ${n} dia${n > 1 ? 's' : ''}` : 'Vence hoje'] : ['', 'Em dia']; };
-let busca = '';
+let busca = '', aba = 'c';
 function lista() {
-  const at = D.l.filter(l => l.estado === 'ativa'), od = { tv: 0, ta: 1, '': 2 };
-  const li = D.l.filter(l => !busca || curto(l.nome).includes(curto(busca))).sort((a, b) => od[sit(a)[0]] - od[sit(b)[0]]);
-  $('#v').innerHTML = `<h1 class="pt">Barbearias</h1>${D.l.length ? `<div class="tl"><div><small>Ativas</small><b>${at.length}</b></div><div><small>Por mês</small><b>${din(at.reduce((a, l) => a + l.preco, 0))}</b></div></div>${D.l.length > 7 ? `<input class="ip" id="bu" type="search" placeholder="Procurar" aria-label="Procurar barbearia" value="${esc(busca)}" style="margin-top:14px">` : ''}<div class="gp" id="li" style="margin-top:8px">${linhas(li)}</div>` : '<p class="nc" style="padding:60px 0">Nenhuma barbearia ainda.<br>Crie a primeira.</p>'}<button class="lk1 ou" id="sai">Sair</button><div class="pe"><button class="bt" id="nova">Nova barbearia</button></div>`;
+  const am = D.l.filter(l => l.amostra).sort((a, b) => b.criado - a.criado); if (!am.length && D.l.length) aba = 'c'; if (am.length === D.l.length && am.length) aba = 'a'; if (aba === 'a') return listaA(am);
+  const cl = D.l.filter(l => !l.amostra), at = cl.filter(l => l.estado === 'ativa'), od = { tv: 0, ta: 1, '': 2 };
+  const li = cl.filter(l => !busca || curto(l.nome).includes(curto(busca))).sort((a, b) => od[sit(a)[0]] - od[sit(b)[0]]);
+  $('#v').innerHTML = `<h1 class="pt">Barbearias</h1>${abas(cl.length, am.length)}${cl.length ? `<div class="tl"><div><small>Ativas</small><b>${at.length}</b></div><div><small>Por mês</small><b>${din(at.reduce((a, l) => a + l.preco, 0))}</b></div></div>${cl.length > 7 ? `<input class="ip" id="bu" type="search" placeholder="Procurar" aria-label="Procurar barbearia" value="${esc(busca)}" style="margin-top:14px">` : ''}<div class="gp" id="li" style="margin-top:8px">${linhas(li)}</div>` : '<p class="nc" style="padding:60px 0">Nenhuma barbearia ainda.<br>Crie a primeira.</p>'}<button class="lk1 ou" id="sai">Sair</button><div class="pe"><button class="bt" id="amo">Criar amostra</button><button class="lk1" id="nova">Nova barbearia completa</button></div>`; ligaAbas();
   $('#nova').onclick = () => nova(); $('#sai').onclick = () => folha('Sair?', 'Para entrar de novo, use a sua senha.', 'Sair', '', () => { api('sair', {}).finally(() => location.reload()); });
-  if ($('#bu')) $('#bu').oninput = e => { busca = e.target.value; $('#li').innerHTML = linhas(D.l.filter(l => curto(l.nome).includes(curto(busca)))); liga(); }; liga();
+  if ($('#bu')) $('#bu').oninput = e => { busca = e.target.value; $('#li').innerHTML = linhas(cl.filter(l => curto(l.nome).includes(curto(busca)))); liga(); }; liga();
+}
+const abas = (c, a) => c && a ? `<div class="sg2"><button data-ab="c" aria-pressed="${aba === 'c'}">Clientes (${c})</button><button data-ab="a" aria-pressed="${aba === 'a'}">Amostras (${a})</button></div>` : '';
+const ligaAbas = () => { $$('[data-ab]').forEach(b => b.onclick = () => { aba = b.dataset.ab; lista(); }); if ($('#amo')) $('#amo').onclick = novaA; };
+function listaA(am) {
+  $('#v').innerHTML = `<h1 class="pt">Barbearias</h1>${abas(D.l.length - am.length, am.length) || '<h2>Amostras</h2>'}<div class="gp" id="li" style="margin-top:8px">${am.map(l => `<button class="li lj" data-l="${l.id}"><img src="${marca(l)}" alt=""><span class="n"><b>${esc(l.nome)}</b><small>${l.insta ? '@' + esc(l.insta) : l.slug}</small></span>${l.n ? `<em class="tg">${l.n} teste${l.n > 1 ? 's' : ''}</em>` : ''}${I('dir')}</button>`).join('')}</div><button class="lk1 ou" id="sai">Sair</button><div class="pe"><button class="bt" id="amo">Criar amostra</button><button class="lk1" id="nova">Nova barbearia completa</button></div>`;
+  $('#nova').onclick = () => nova(); $('#sai').onclick = () => folha('Sair?', 'Para entrar de novo, use a sua senha.', 'Sair', '', () => { api('sair', {}).finally(() => location.reload()); }); liga(); ligaAbas();
 }
 const linhas = li => li.map(l => { const s = sit(l); return `<button class="li lj" data-l="${l.id}"><img src="${marca(l)}" alt=""><span class="n"><b>${esc(l.nome)}</b><small>${l.senha && l.mp ? l.slug : !l.senha ? 'Falta o barbeiro criar a senha' : 'Falta conectar o Mercado Pago'}</small></span><em class="tg ${s[0]}">${s[1]}</em></button>`; }).join('') || '<p class="nc">Nada encontrado.</p>';
 const liga = () => $$('[data-l]').forEach(b => b.onclick = () => ver(+b.dataset.l));
 /* ---------- uma barbearia ---------- */
 const acha = id => D.l.find(l => l.id === id);
 function ver(id) {
-  const l = acha(id); if (!l) return fecha(); history.replaceState(0, '', '/admin/#' + id); const s = sit(l), u = `${D.base}/${l.slug}`;
+  const l = acha(id); if (!l) return fecha(); history.replaceState(0, '', '/admin/#' + id); if (l.amostra) return verA(l); const s = sit(l), u = `${D.base}/${l.slug}`;
   const mais = () => { f(() => ver(id), `<h1>Mais opções</h1><p class="sb">${esc(l.nome)}</p><div class="gp" style="margin-top:14px">${l.senha ? op('convite', 'Barbeiro esqueceu a senha') : op('painel', 'Abrir o painel dele')}${op('link', 'Mudar o link')}${l.estado === 'ativa' ? op('bloq', 'Bloquear barbearia') : op('libera', 'Liberar barbearia') + op('apaga', 'Apagar barbearia')}</div>`); arma(); };
   const op = (k, t, p) => `<button class="li" data-o="${k}"><span class="n"><b>${t}</b>${p ? `<small>${p}</small>` : ''}</span>${I('dir')}</button>`;
   f(fecha, `<div class="lh"><img src="${marca(l)}" alt=""><div><h1>${esc(l.nome)}</h1><em class="tg ${s[0]}">${s[1]}</em></div></div>
@@ -56,6 +63,35 @@ function ver(id) {
     apaga: () => { folha(`Apagar ${l.nome}?`, `Some tudo: agenda, clientes, fotos e pagamentos. Não tem volta. Para confirmar, escreva <b>${l.slug}</b>.<input class="ip" id="ap" autocomplete="off" autocapitalize="none" aria-label="Link da barbearia">`, 'Apagar de vez', ' r', e => { const v = e.querySelector('#ap').value.trim(); if (v !== l.slug) { e.querySelector('#ap').focus(); return false; } api('apagar', { id, slug: v }).then(j => { recebe(j); fecha(); diz('Apagada.'); }, x => diz(x.message)); }); }
   };
   const arma = () => $$('#fl [data-o]').forEach(b => b.onclick = A[b.dataset.o]); arma();
+}
+/* ---------- amostra ---------- */
+function verA(l) {
+  const u = `${D.base}/${l.slug}`, op = (k, t, p) => `<button class="li" data-o="${k}"><span class="n"><b>${t}</b>${p ? `<small>${p}</small>` : ''}</span>${I('dir')}</button>`;
+  f(fecha, `<div class="lh"><img src="${marca(l)}" alt=""><div><h1>${esc(l.nome)}</h1><em class="tg">Amostra</em></div></div><textarea class="ip" id="mt" rows="8" aria-label="Mensagem" style="margin-top:18px;line-height:1.5;padding:14px"></textarea><button class="bt" id="ok" style="margin-top:10px">Mandar no WhatsApp</button><div class="du" style="margin-top:10px"><button class="bt s" id="cp">Copiar o link</button><button class="bt s" id="vs">Ver a amostra</button></div>
+  <div class="gp" style="margin-top:22px">${op('virar', 'Fechou! Virar cliente', 'Mantém o link e o visual')}${op('vis', 'Mudar nome, logo e contato')}${op('pre', 'Mudar serviços e preços')}${op('apaga', 'Apagar amostra')}</div><div style="height:30px"></div>`);
+  $('#mt').value = `Fala! Montei uma agenda com a marca da ${l.nome}. O cliente escolhe o horário e já paga no Pix antes de ir.\n\nDá uma olhada e testa à vontade, é só uma amostra:\n${u}`;
+  $('#ok').onclick = () => { window.open(`${l.wa ? zap(l.wa) : 'https://wa.me/'}?text=${encodeURIComponent($('#mt').value)}`, '_blank', 'noopener'); }; $('#cp').onclick = () => copia(u, 'Link copiado.'); $('#vs').onclick = () => { location.href = '/' + l.slug; };
+  const abre = async h => { try { const j = await api('abrir', { id: l.id }); location.href = j.url + h; } catch (e) { diz(e.message); } };
+  const A = { vis: () => abre('#vis'), pre: () => abre('#pre'), virar: () => virar(l), apaga: () => folha(`Apagar a amostra?`, `${esc(l.nome)} sai da lista e o link para de abrir.`, 'Apagar', ' r', () => { api('apagar', { id: l.id, slug: l.slug }).then(j => { recebe(j); fecha(); diz('Apagada.'); }, x => diz(x.message)); }) };
+  $$('#fl [data-o]').forEach(b => b.onclick = A[b.dataset.o]);
+}
+const fz = e => { const t = e.target.value.replace(/\D/g, '').replace(/^55(?=\d{10})/, '').slice(0, 11); e.target.value = t.length > 7 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t.length > 2 ? `(${t.slice(0, 2)}) ${t.slice(2)}` : t; };
+const daqui = n => new Date(Date.parse(D.hoje) + n * 864e5).toISOString().slice(0, 10);
+function virar(l) {
+  f(() => ver(l.id), `<h1>Virar cliente</h1><p class="sb">Os testes somem. O link, o logo e as cores ficam.</p><label class="cp">WhatsApp do barbeiro<input class="ip" id="nw" inputmode="tel" autocomplete="off" placeholder="(81) 90000-0000" value="${l.wa ? fone(l.wa) : ''}"></label><div class="d2c"><label class="cp">Mensalidade<span class="rp"><i>R$</i><input class="ip" id="mp" inputmode="decimal" value="49,90"></span></label><label class="cp">Primeiro vencimento<input class="ip" id="mv" type="date" value="${daqui(15)}"></label></div><p class="er" id="er" role="alert"></p>` + pe('Virar cliente'));
+  $('#nw').oninput = fz; $('#ok').onclick = async e => { const b = e.target; b.disabled = true; try { recebe(await api('virar', { id: l.id, wa: $('#nw').value, preco: num($('#mp').value), vence: $('#mv').value })); aba = 'c'; await pronta(l.id); } catch (x) { b.disabled = false; $('#er').textContent = x.message; } };
+}
+function novaA() {
+  const v = { cor: CORES[0], fundo: FUNDOS[0][1], logo: '' };
+  f(fecha, `<h1>Criar amostra</h1><p class="sb">Só o nome e o logo. O resto já vem pronto.</p><label class="cp">Nome da barbearia<input class="ip" id="nn" maxlength="40" autocomplete="off" placeholder="Barbearia do Zé"></label><div id="am0" style="margin-top:14px"></div>${camposV(v).replace('<div class="cp">Cor<', '<details class="ms"><summary>Mudar as cores</summary><div class="cp">Cor<')}</details>
+  <details class="ms"><summary>Instagram, WhatsApp e endereço</summary><label class="cp">Instagram<input class="ip" id="ni" maxlength="80" autocomplete="off" autocapitalize="none" placeholder="@barbeariadoze"></label><label class="cp">WhatsApp<input class="ip" id="nw" inputmode="tel" autocomplete="off" placeholder="(81) 90000-0000"></label><label class="cp">Endereço<input class="ip" id="ne" maxlength="140" autocomplete="off" placeholder="Rua, número e bairro"></label></details><p class="er" id="er" role="alert"></p>` + pe('Criar amostra'));
+  const des = () => { $('#am0').innerHTML = amostra({ ...v, nome: $('#nn').value.trim() }); }; ligaV(fl, v, des, diz); $('#nn').oninput = des; $('#nw').oninput = fz;
+  $('#ok').onclick = async e => {
+    const b = e.target; if ($('#nn').value.trim().length < 2) { $('#er').textContent = 'Escreva o nome da barbearia.'; return $('#nn').focus(); }
+    b.disabled = true; b.textContent = 'Criando'; let id;
+    try { id = (await api('amostra', { nome: $('#nn').value, insta: $('#ni').value, wa: $('#nw').value, end: $('#ne').value, cor: v.cor, fundo: v.fundo, ...(v.logo ? { logo: v.logo } : {}) })).id; } catch (x) { b.disabled = false; b.textContent = 'Criar amostra'; $('#er').textContent = x.message; return diz(x.message); }
+    recebe(await api('lojas').catch(() => D)); aba = 'a'; if (!acha(id)) return location.reload(); ver(id); diz('Amostra pronta.');
+  };
 }
 async function copia(t, m) { try { await navigator.clipboard.writeText(t); diz(m); } catch { folha('Copie o link', `<input class="ip" readonly value="${esc(t)}">`, 'Pronto', '', () => {}); } }
 function mensal(l) {
@@ -85,6 +121,7 @@ function nova() {
   f(() => $('#nn').value || $('#ls').value || v.logo || fo.length ? folha('Sair sem criar?', 'O que você preencheu se perde.', 'Sair', '', () => { fecha(); }) : fecha(), `<h1>Nova barbearia</h1><div id="am0"></div>
   <label class="cp">Nome<input class="ip" id="nn" maxlength="40" autocomplete="off" placeholder="Barbearia do Zé"></label>${campoLink()}
   <label class="cp">WhatsApp do barbeiro<input class="ip" id="nw" inputmode="tel" autocomplete="off" placeholder="(81) 90000-0000"></label>
+  <label class="cp">Instagram<input class="ip" id="ni" maxlength="80" autocomplete="off" autocapitalize="none" placeholder="@barbeariadoze"></label>
   <label class="cp">Endereço<input class="ip" id="ne" maxlength="140" autocomplete="off" placeholder="Rua, número e bairro"></label>
   ${camposV(v)}
   <div class="cp">Fotos da capa<div class="fts" id="ff"></div></div>
@@ -104,7 +141,7 @@ function nova() {
     if ($('#nn').value.trim().length < 2) return er('Escreva o nome da barbearia.', '#nn'); if (!curtoOk($('#sl').value)) return er('Escolha outro link, de 3 a 30 letras ou números.', '#sl'); if ($('#nw').value.replace(/\D/g, '').length < 10) return er('Escreva o WhatsApp com o DDD.', '#nw');
     if (r.erros.length) return er(`Falta o preço: ${r.erros[0]}`, '#ls'); if (!r.itens.length) return er('Coloque pelo menos um serviço com preço.', '#ls'); if (!h.d.length) return er('Escolha os dias.'); if (y <= x || (h.p && !(x < p && p < q && q < y))) return er('Confira as horas de abrir, fechar e almoço.');
     const fx = h.p ? [[x, p], [q, y]] : [[x, y]]; b.disabled = true; b.textContent = 'Criando';
-    let id; try { id = (await api('criar', { nome: $('#nn').value, slug: $('#sl').value, wa: $('#nw').value, end: $('#ne').value, cor: v.cor, fundo: v.fundo, ...(v.logo ? { logo: v.logo } : {}), lista: $('#ls').value, H: [0, 1, 2, 3, 4, 5, 6].map(z => h.d.includes(z) ? fx : []), preco: num($('#mp').value), vence: $('#mv').value })).id; } catch (z) { b.disabled = false; b.textContent = 'Criar barbearia'; return er(z.message, /link/.test(z.message) ? '#sl' : null); }
+    let id; try { id = (await api('criar', { nome: $('#nn').value, insta: $('#ni').value, slug: $('#sl').value, wa: $('#nw').value, end: $('#ne').value, cor: v.cor, fundo: v.fundo, ...(v.logo ? { logo: v.logo } : {}), lista: $('#ls').value, H: [0, 1, 2, 3, 4, 5, 6].map(z => h.d.includes(z) ? fx : []), preco: num($('#mp').value), vence: $('#mv').value })).id; } catch (z) { b.disabled = false; b.textContent = 'Criar barbearia'; return er(z.message, /link/.test(z.message) ? '#sl' : null); }
     let ruim = 0; for (const [i, dado] of fo.entries()) { b.textContent = `Enviando foto ${i + 1} de ${fo.length}`; try { await api('foto', { id, dado }); } catch { ruim++; } }
     recebe(await api('lojas').catch(() => D)); history.replaceState(0, '', '/admin/#' + id); if (!acha(id)) return location.reload(); await pronta(id); if (ruim) diz(`${ruim} foto${ruim > 1 ? 's' : ''} não subiu. Mande de novo em Fotos da capa.`);
   };

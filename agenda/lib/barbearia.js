@@ -2,6 +2,7 @@ import { Erro, json, sorteia, sha, igual, hashSenha, relogio, maisDias, limite, 
 import { pedido, tempo, GRUPOS } from './catalogo.js';
 import { conectar, chama, conta } from './mp.js';
 import { FUNDOS, corOk } from '../site/visual.js';
+import { CAPAS, doEstoque, PIX } from './estoque.js';
 import { RESERVA, DIAS, partes, SEM_CHOQUE, TC, comTaxa, cfg, guarda, pega, valeHora, naFaixa, ocupada, derruba, mudaHora, devolve, confere, registra, cancelaPendentes, limpa } from './reservas.js';
 
 const PROD = 'produto';
@@ -16,10 +17,10 @@ async function loja(env, quem) {
     db.prepare('SELECT dia,m,tipo FROM horarios WHERE loja=$L AND dia BETWEEN ? AND ?').bind(c.hoje, ate).all(),
     db.prepare("SELECT id,dia,m,dur FROM reservas WHERE loja=$L AND dia BETWEEN ? AND ? AND status IN ('pago','atendido','faltou')").bind(c.hoje, ate).all(),
     db.prepare('SELECT id FROM fotos WHERE loja=$L AND ordem<1000000 ORDER BY ordem').all(), conta(env)]);
-  return { ...k, L: aparencia(env.loja), cat: k.cat.map(({ f, ...x }) => ({ ...x, min: tempo(x, k.cat), src: f ? '/api/foto/' + f : '' })),
+  return { ...k, L: aparencia(env.loja), cat: k.cat.map(({ f, ...x }) => ({ ...x, min: tempo(x, k.cat), src: f ? '/api/foto/' + f : x.e ? doEstoque(x.e) : '' })),
     hoje: c.hoje, min: c.min, t: Date.now(), extra: h.results.filter(x => x.tipo === 'e').map(x => [x.dia, x.m]), bloq: h.results.filter(x => x.tipo === 'b').map(x => [x.dia, x.m]),
-    ocup: quem ? undefined : o.results.flatMap(x => partes(x.m, x.dur).map(c => [x.dia, c])), fotos: f.results.map(x => ({ id: x.id, src: `/api/foto/${x.id}` })),
-    paga: mp?.estado === 'ok', pk: env.MP_PUBLIC_KEY || mp?.public_key || '' };
+    ocup: quem ? undefined : o.results.flatMap(x => partes(x.m, x.dur).map(c => [x.dia, c])), fotos: f.results.length || !k.capa ? f.results.map(x => ({ id: x.id, src: `/api/foto/${x.id}` })) : CAPAS.map(c => ({ id: c, src: doEstoque(c), pronta: 1 })),
+    paga: !!env.loja.amostra || mp?.estado === 'ok', pk: env.MP_PUBLIC_KEY || mp?.public_key || '' };
 }
 async function painel(env) {
   const db = env.DB, l = await loja(env, 'b'), mp = await conta(env);
@@ -35,7 +36,7 @@ export const publico = {
     let { car, dia, m, id } = x.b; const nome = limpo(x.b.nome, 60), tel = String(x.b.tel ?? '').replace(/\D/g, ''), db = x.env.DB;
     if (nome.length < 2) throw new Erro('Escreva o seu nome.');
     if (!/^[1-9]\d9\d{8}$/.test(tel)) throw new Erro('Escreva o número com o DDD. Exemplo: (81) 90000-0000');
-    if ((await conta(x.env))?.estado !== 'ok') throw new Erro('O pagamento está fora do ar. Chame a barbearia no WhatsApp.', 503);
+    if (!x.env.loja.amostra && (await conta(x.env))?.estado !== 'ok') throw new Erro('O pagamento está fora do ar. Chame a barbearia no WhatsApp.', 503);
     await limite(db, 'res-' + x.ip, 40, 3600);
     const k = await cfg(db), p = pedido(car, k.cat);
     if (!p) throw new Erro('Um dos serviços mudou. Escolha de novo.', 409);
@@ -56,7 +57,17 @@ export const publico = {
     await (db.prepare("INSERT INTO reservas (loja,id,dia,m,nome,tel,itens,valor,status,criado,expira,ip,dur) VALUES ($L,?,?,?,?,?,?,?,'espera',?,?,?,?)").bind(nid, dia, m, nome, tel, JSON.stringify(p.itens), p.valor, t, t + RESERVA, x.ip, p.dur)).run();
     return publica(await pega(db, nid));
   },
+  // Amostra: finge o pagamento, sem falar com o Mercado Pago. Em barbearia de verdade, não existe.
+  async 'POST simular'(x) {
+    if (!x.env.loja.amostra) throw new Erro('Não encontrado.', 404);
+    const r = await aberta(x), db = x.env.DB, din = x.b.forma === 'dinheiro';
+    const u = await db.prepare(`UPDATE reservas SET status='pago',forma=?,pago_id=?,pago_em=? WHERE loja=$L AND id=? AND status='espera' AND ${SEM_CHOQUE}`).bind(din ? 'dinheiro' : 'Pix', 'amostra-' + r.id, Date.now(), r.id).run().catch(() => null);
+    if (!u?.meta.changes) throw new Erro('Outra pessoa pagou primeiro. Escolha outro horário.', 410, 'perdeu');
+    if (r.dia !== PROD) await db.prepare("UPDATE reservas SET status='perdeu' WHERE loja=$L AND dia=?1 AND m<?2+?3 AND m+dur>?2 AND status='espera'").bind(r.dia, r.m, r.dur).run();
+    return publica(await pega(db, r.id));
+  },
   async 'POST pix'(x) {
+    if (x.env.loja.amostra) { const r = await aberta(x); return { ...PIX, exp: r.expira, v: r.valor }; }
     const r = await aberta(x), db = x.env.DB, ja = await db.prepare("SELECT * FROM pagamentos WHERE loja=$L AND reserva=? AND forma='Pix' AND status='pending' AND qr IS NOT NULL").bind(r.id).first();
     if (ja) return { qr: ja.qr, img: ja.qr64, exp: r.expira, v: ja.valor };
     const total = comTaxa(await aceita(db, 'pix'), r.valor, 'pix');
@@ -68,6 +79,7 @@ export const publico = {
     return { qr: t.qr_code, img: t.qr_code_base64, exp: r.expira, v: total };
   },
   async 'POST cartao'(x) {
+    if (x.env.loja.amostra) throw new Erro('Na amostra, use o Pix ou o dinheiro.', 409);
     const r = await aberta(x), d = x.b;
     const total = comTaxa(await aceita(x.env.DB, 'cartao'), r.valor, 'cartao');
     if ((d.total ?? r.valor) !== total) throw new Erro('O valor mudou. Confira e pague de novo.', 409, 'forma'); // nunca cobra diferente do que apareceu
@@ -156,7 +168,7 @@ export const privado = {
   async 'POST cancelar'(x) {
     const r = await dele(x);
     if (!['pago', 'espera'].includes(r.status)) throw new Erro('Esse horário mudou. Olhe a lista de novo.', 409);
-    if (r.pago_id) await devolve(x.env, r.pago_id, Infinity).catch(() => { throw new Erro('A devolução não passou no Mercado Pago. O horário continua marcado.', 502); });
+    if (r.pago_id && !x.env.loja.amostra) await devolve(x.env, r.pago_id, Infinity).catch(() => { throw new Erro('A devolução não passou no Mercado Pago. O horário continua marcado.', 502); });
     await troca(x, r, 'cancelado', ['pago', 'espera']); await cancelaPendentes(x.env, r.id);
     return painel(x.env);
   },
@@ -270,20 +282,21 @@ export const privado = {
 
 
 /* ---------- aparência ---------- */
-export const aparencia = l => ({ slug: l.slug, nome: l.nome, wa: l.wa, end: l.endereco, cor: l.cor, fundo: l.fundo, logo: l.logo ? '/api/foto/' + l.logo : '', ativa: l.estado === 'ativa' });
+export const aparencia = l => ({ slug: l.slug, nome: l.nome, wa: l.wa, end: l.endereco, cor: l.cor, fundo: l.fundo, logo: l.logo ? '/api/foto/' + l.logo : '', insta: l.insta || '', amostra: !!l.amostra, ativa: l.estado === 'ativa' });
 const fatura = n => n.normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 13).trim() || 'BARBEARIA';
-export function dadosVisual(b) {
+export const arroba = t => { const m = /(?:instagram\.com\/)?@?([A-Za-z0-9._]{1,30})\/?(?:\?.*)?$/.exec(String(t ?? '').trim()); return m ? m[1].toLowerCase() : ''; };
+export function dadosVisual(b, solto) { // solto: amostra, onde o contato é opcional
   const nome = limpo(b.nome, 40), wa = String(b.wa ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''), endereco = limpo(b.end, 140);
   if (nome.length < 2) throw new Erro('Escreva o nome da barbearia.');
-  if (!/^[1-9]\d{9,10}$/.test(wa)) throw new Erro('Escreva o WhatsApp com o DDD. Exemplo: (81) 90000-0000');
+  if (!(solto && !wa) && !/^[1-9]\d{9,10}$/.test(wa)) throw new Erro('Escreva o WhatsApp com o DDD. Exemplo: (81) 90000-0000');
   if (!corOk(b.cor)) throw new Erro('Escolha a cor.');
   if (!FUNDOS.some(f => f[1] === b.fundo)) throw new Erro('Escolha o fundo.');
-  return { nome, wa, endereco, cor: b.cor.toLowerCase(), fundo: b.fundo };
+  return { nome, wa, endereco, insta: arroba(b.insta), cor: b.cor.toLowerCase(), fundo: b.fundo };
 }
 export async function guardaVisual(env, b) {
-  const v = dadosVisual(b), l = env.loja, db = env.DB; let logo = l.logo, velha;
+  const v = dadosVisual(b, env.loja.amostra), l = env.loja, db = env.DB; let logo = l.logo, velha;
   if (b.logo) { velha = logo; logo = sorteia(); await db.prepare('INSERT INTO fotos (loja,id,ordem,dado) VALUES ($L,?,?,?)').bind(logo, DE_ITEM, jpeg(b.logo)).run(); }
-  await db.prepare('UPDATE lojas SET nome=?,wa=?,endereco=?,cor=?,fundo=?,logo=? WHERE id=$L').bind(v.nome, v.wa, v.endereco, v.cor, v.fundo, logo).run();
+  await db.prepare('UPDATE lojas SET nome=?,wa=?,endereco=?,insta=?,cor=?,fundo=?,logo=? WHERE id=$L').bind(v.nome, v.wa, v.endereco, b.insta === undefined ? l.insta : v.insta, v.cor, v.fundo, logo).run();
   if (velha) await db.prepare('DELETE FROM fotos WHERE loja=$L AND id=? AND ordem>=?').bind(velha, DE_ITEM).run();
   env.loja = await db.prepare('SELECT * FROM lojas WHERE id=$L').first();
 }
@@ -291,11 +304,17 @@ export async function guardaVisual(env, b) {
 /* ---------- porta de entrada de cada barbearia ---------- */
 export const ambiente = (env, l) => ({ ...env, DB: cerca(env.DB, l.id), L: l.id, loja: l });
 export const quem = (req, L) => (req.headers.get('cookie') || '').match(new RegExp('(?:^|; )' + COOKIE(L) + '=([0-9a-f]{64})'))?.[1];
+const LIVRES = new Set(['GET painel', 'GET dinheiro', ...['atendido', 'voltar', 'faltou', 'recebi', 'visto', 'cancelar', 'mover', 'vagas', 'semana', 'especial', 'horas', 'servico', 'item', 'ordem'].map(r => 'POST ' + r)]);
 export async function atende(x, rota) {
   const pub = Object.hasOwn(publico, rota), prv = Object.hasOwn(privado, rota), env = x.env;
   if (!pub && !prv) return json({ erro: 'Não encontrado.' }, 404);
   if (prv) {
     const t = quem(x.req, env.L), h = t && await sha(t), se = h && await env.DB.prepare('SELECT expira,chefe FROM sessoes WHERE loja=$L AND hash=? AND expira>?').bind(h, Date.now()).first();
+    if (!se && env.loja.amostra) { // na amostra o painel abre sem senha, mas foto, marca e conta ficam travadas
+      if (!LIVRES.has(rota) || x.b.foto) throw new Erro('Na amostra, isso fica travado. Na sua, você muda tudo.', 403);
+      await limite(env.DB, 'am-' + env.L + x.ip, 300, 900);
+      return json(await privado[rota](x));
+    }
     if (!se) return rota === 'GET mp/conectar' ? Response.redirect(`${env.BASE}/${env.loja.slug}/painel`, 302) : json({ erro: 'Entre com a sua senha.', sair: 1 }, 401);
     x.ses = h; env.chefe = !!se.chefe;
     if (se.chefe && rota === 'GET mp/conectar') throw new Erro('Quem conecta o Mercado Pago é o barbeiro, no painel dele.', 403);

@@ -13,6 +13,13 @@ function clareia(c, q) {
   const k = (1 - Math.abs(2 * l - 1)) * s, x = k * (1 - Math.abs(h % 2 - 1)), n = l - k / 2;
   return '#' + [[k, x, 0], [x, k, 0], [0, k, x], [0, x, k], [x, 0, k], [k, 0, x]][Math.floor(h) % 6].map(v => Math.max(0, Math.min(255, Math.round((v + n) * 255))).toString(16).padStart(2, '0')).join('');
 }
+/* Fundo que combina com o logo: se o logo já tem fundo escuro, usa o mais parecido; senão, azul com azul, verde com verde e preto no resto. */
+export function combina(cor, canto) {
+  const [r, g, b] = rgb(cor), M = Math.max(r, g, b), m = Math.min(r, g, b), perto = c => FUNDOS.map(f => [Math.hypot(...rgb(f[1]).map((v, i) => v - c[i])), f[1]]).sort((x, y) => x[0] - y[0])[0][1];
+  if (canto && Math.max(...canto) < 90) { const T = Math.max(...canto), k = Math.min(1, 38 / (T || 1)); return T - Math.min(...canto) < 14 ? (T > 20 ? FUNDOS[1][1] : FUNDOS[0][1]) : perto(canto.map(v => v * k)); }
+  if (M - m < 40) return FUNDOS[0][1];
+  return b === M && r < b * .75 ? FUNDOS[2][1] : g === M && r < g * .8 ? FUNDOS[3][1] : FUNDOS[0][1];
+}
 /* A cor do logo é clareada até dar leitura no fundo escuro; o texto em cima dela fica preto ou branco, o que ler melhor. */
 export function cores(cor, fundo) {
   let c = corOk(cor) ? cor.toLowerCase() : CORES[0]; const f = corOk(fundo) ? fundo : FUNDOS[0][1], w = '#ffffff';

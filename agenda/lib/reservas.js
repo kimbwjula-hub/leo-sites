@@ -14,7 +14,7 @@ export const comTaxa = (f, valor, forma) => f.taxa ? centavos(valor / (1 - (form
 export async function cfg(db) {
   const { results } = await db.prepare('SELECT k,v FROM config WHERE loja=$L').all(), o = {};
   for (const r of results) o[r.k] = JSON.parse(r.v);
-  return { H: o.H || [[], [], [], [], [], [], []], cat: o.cat || [], sec: o.sec || GRUPOS, feito: !!o.feito, formas: { pix: 1, cartao: 1, taxa: 1, tc: TC[0], ...o.formas, tp: TP }, AG: o.AG || [0, 0, 0, 0, 0, 0, 0], FE: o.FE || { on: false, h: [[540, 720]] } };
+  return { H: o.H || [[], [], [], [], [], [], []], cat: o.cat || [], sec: o.sec || GRUPOS, feito: !!o.feito, capa: !!o.capa, formas: { pix: 1, cartao: 1, taxa: 1, tc: TC[0], ...o.formas, tp: TP }, AG: o.AG || [0, 0, 0, 0, 0, 0, 0], FE: o.FE || { on: false, h: [[540, 720]] } };
 }
 export const guarda = (db, k, v) => db.prepare('INSERT INTO config (loja,k,v) VALUES ($L,?1,?2) ON CONFLICT(loja,k) DO UPDATE SET v=?2').bind(k, JSON.stringify(v)).run();
 export const pega = (db, id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? db.prepare('SELECT * FROM reservas WHERE loja=$L AND id=?').bind(id).first() : null;

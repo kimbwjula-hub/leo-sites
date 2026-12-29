@@ -1,6 +1,7 @@
 import { Erro, json, sha, igual, hmac } from '../../lib/base.js';
 import { atende, ambiente, quem } from '../../lib/barbearia.js';
 import { admin } from '../../lib/admin.js';
+import { serve } from '../../lib/estoque.js';
 import { retorno } from '../../lib/mp.js';
 import { confere } from '../../lib/reservas.js';
 
@@ -41,6 +42,7 @@ export async function onRequest({ request: req, env, params, waitUntil }) {
       const f = /^[0-9a-f]{32}$/.test(cam[1] || '') && await env.DB.prepare('SELECT dado FROM fotos WHERE id=?').bind(cam[1]).first();
       return f?.dado ? new Response(Uint8Array.from(atob(f.dado), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }) : json({ erro: 'Foto não encontrada.' }, 404);
     }
+    if (req.method === 'GET' && cam[0] === 'estoque') return await serve(cam[1] || '', req, p => waitUntil(p));
     const x = { req, env, url, b: {}, ip: (await sha('ip' + (req.headers.get('cf-connecting-ip') || ''))).slice(0, 24), depois: p => waitUntil(Promise.resolve(p).catch(e => console.error('depois', e.message))) }, mp = cam.join('/');
     if (req.method === 'GET' && mp === 'mp/retorno') return await volta(x);
     if (req.method === 'POST') {

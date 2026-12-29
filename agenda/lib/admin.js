@@ -1,6 +1,7 @@
 import { Erro, json, sorteia, sha, igual, hashSenha, limite, limpo, cerca, jpeg, relogio } from './base.js';
 import { dadosVisual, guardaVisual, ambiente, biscoito } from './barbearia.js';
 import { guarda } from './reservas.js';
+import { LISTA, HORARIO, fotoDe } from './estoque.js';
 import { curto, curtoOk } from '../site/visual.js';
 import { lerLista } from '../site/lista.js';
 
@@ -15,7 +16,7 @@ async function slugOk(env, s, id = 0) { s = curto(s); if (!curtoOk(s)) throw new
 async function lista(env) {
   const { results } = await env.DB.prepare(`SELECT l.*, (SELECT hash IS NOT NULL FROM senha s WHERE s.loja=l.id) senha, (SELECT estado FROM mp_conta m WHERE m.loja=l.id) mp,
     (SELECT COUNT(*) FROM reservas r WHERE r.loja=l.id AND r.status IN ('pago','atendido','faltou') AND r.pago_em>?) n FROM lojas l ORDER BY l.nome COLLATE NOCASE`).bind(Date.now() - 30 * 864e5).all();
-  return { hoje: relogio().hoje, base: env.BASE, l: results.map(l => ({ id: l.id, slug: l.slug, nome: l.nome, wa: l.wa, end: l.endereco, cor: l.cor, fundo: l.fundo, logo: l.logo ? '/api/foto/' + l.logo : '', estado: l.estado, preco: l.preco, vence: l.vence, senha: !!l.senha, mp: l.mp === 'ok', n: l.n })) };
+  return { hoje: relogio().hoje, base: env.BASE, l: results.map(l => ({ id: l.id, slug: l.slug, nome: l.nome, wa: l.wa, end: l.endereco, insta: l.insta, amostra: !!l.amostra, criado: l.criado, cor: l.cor, fundo: l.fundo, logo: l.logo ? '/api/foto/' + l.logo : '', estado: l.estado, preco: l.preco, vence: l.vence, senha: !!l.senha, mp: l.mp === 'ok', n: l.n })) };
 }
 async function sessao(x) {
   const t = sorteia(32), db = x.env.C;
@@ -49,13 +50,36 @@ const privado = {
     if (!itens.length) throw new Erro('Coloque pelo menos um serviço com preço.');
     if (itens.length > 60) throw new Erro('São no máximo 60 itens.');
     if (!Array.isArray(b.H) || b.H.length !== 7 || !b.H.every(faixaOk) || !b.H.some(h => h.length)) throw new Erro('Confira os dias e as horas.');
-    const de = Object.fromEntries(itens.map(i => [i.id, 'n' + sorteia(6)])), cat = itens.map(i => ({ ...i, id: de[i.id], ...(i.k ? { k: i.k.map(y => de[y]) } : {}) }));
-    let l; try { l = await env.DB.prepare("INSERT INTO lojas (slug,nome,wa,endereco,cor,fundo,estado,preco,vence,criado) VALUES (?,?,?,?,?,?,'ativa',?,?,?) RETURNING *").bind(slug, v.nome, v.wa, v.endereco, v.cor, v.fundo, preco, vence, Date.now()).first(); }
+    const de = Object.fromEntries(itens.map(i => [i.id, 'n' + sorteia(6)])), cat = itens.map(i => ({ ...i, id: de[i.id], ...(i.k ? { k: i.k.map(y => de[y]) } : {}), ...(fotoDe(i) ? { e: fotoDe(i) } : {}) }));
+    let l; try { l = await env.DB.prepare("INSERT INTO lojas (slug,nome,wa,endereco,insta,cor,fundo,estado,preco,vence,criado) VALUES (?,?,?,?,?,?,?,'ativa',?,?,?) RETURNING *").bind(slug, v.nome, v.wa, v.endereco, v.insta, v.cor, v.fundo, preco, vence, Date.now()).first(); }
     catch (e) { if (/UNIQUE/i.test(e.message)) throw new Erro('Já existe uma barbearia com esse link. Mude um pouco.', 409); throw e; }
     const db = cerca(env.DB, l.id);
-    await guarda(db, 'cat', cat); await guarda(db, 'H', b.H); await guarda(db, 'AG', b.H.map(h => h.length ? 1 : 0)); await db.prepare('INSERT INTO senha (loja) VALUES ($L)').run();
+    await guarda(db, 'capa', 1); await guarda(db, 'cat', cat); await guarda(db, 'H', b.H); await guarda(db, 'AG', b.H.map(h => h.length ? 1 : 0)); await db.prepare('INSERT INTO senha (loja) VALUES ($L)').run();
     if (b.logo) await guardaVisual(ambiente(env, l), b);
     return { id: l.id };
+  },
+  // Amostra para mostrar ao barbeiro: só o nome é obrigatório, o resto já vem pronto.
+  async 'POST amostra'(x) {
+    const b = x.b, env = x.env, v = dadosVisual(b, 1), raiz = (curto(v.nome) || 'barbearia').slice(0, 26); if (b.logo) jpeg(b.logo);
+    let l; for (let i = 1; !l && i < 60; i++) {
+      const slug = i > 1 ? raiz + i : raiz; if (!curtoOk(slug)) continue;
+      l = await env.DB.prepare("INSERT INTO lojas (slug,nome,wa,endereco,insta,cor,fundo,estado,preco,vence,criado,amostra) VALUES (?,?,?,?,?,?,?,'ativa',0,?,?,1) ON CONFLICT(slug) DO NOTHING RETURNING *").bind(slug, v.nome, v.wa, v.endereco, v.insta, v.cor, v.fundo, relogio().hoje, Date.now()).first();
+    }
+    if (!l) throw new Erro('Mude um pouco o nome.', 409);
+    const db = cerca(env.DB, l.id);
+    await guarda(db, 'capa', 1); await guarda(db, 'cat', LISTA); await guarda(db, 'H', HORARIO); await guarda(db, 'AG', HORARIO.map(h => h.length ? 1 : 0)); await guarda(db, 'formas', { pix: 1, cartao: 0, taxa: 0 });
+    await db.prepare('INSERT INTO senha (loja) VALUES ($L)').run();
+    if (b.logo) await guardaVisual(ambiente(env, l), b);
+    return { id: l.id };
+  },
+  // Fechou negócio: limpa os testes e vira barbearia de verdade, com o mesmo link e o mesmo visual.
+  async 'POST virar'(x) {
+    const l = await pega(x.env, x.b.id); if (!l.amostra) throw new Erro('Essa já é cliente.', 409);
+    const [preco, vence] = mes(x.b), wa = String(x.b.wa ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''), db = cerca(x.env.DB, l.id);
+    if (!/^[1-9]\d{9,10}$/.test(wa)) throw new Erro('Escreva o WhatsApp com o DDD. Exemplo: (81) 90000-0000');
+    await x.env.DB.batch([...['reservas', 'pagamentos', 'horarios', 'sessoes'].map(t => db.prepare(`DELETE FROM ${t} WHERE loja=$L`)), db.prepare("DELETE FROM config WHERE loja=$L AND k='formas'"),
+      x.env.DB.prepare('UPDATE lojas SET amostra=0,wa=?,preco=?,vence=? WHERE id=?').bind(wa, preco, vence, l.id)]);
+    return lista(x.env);
   },
   async 'POST foto'(x) {
     const l = await pega(x.env, x.b.id), db = cerca(x.env.DB, l.id), d = jpeg(x.b.dado);
@@ -64,7 +88,7 @@ const privado = {
   },
   // Convite novo: serve para a primeira senha e para quem esqueceu.
   async 'POST convite'(x) {
-    const l = await pega(x.env, x.b.id), t = sorteia(20);
+    const l = await pega(x.env, x.b.id), t = sorteia(20); if (l.amostra) throw new Erro('Transforme em cliente antes.', 409);
     await cerca(x.env.DB, l.id).prepare('INSERT INTO senha (loja,convite,convite_expira) VALUES ($L,?1,?2) ON CONFLICT(loja) DO UPDATE SET convite=?1,convite_expira=?2').bind(await sha(t), Date.now() + 7 * 864e5).run();
     return { url: `${x.env.BASE}/${l.slug}/painel?convite=${t}` };
   },
@@ -85,7 +109,7 @@ const privado = {
   async 'POST apagar'(x) {
     const l = await pega(x.env, x.b.id); if (x.b.slug !== l.slug) throw new Erro('Escreva o link da barbearia para confirmar.');
     const db = cerca(x.env.DB, l.id);
-    if (await db.prepare("SELECT 1 FROM reservas WHERE loja=$L AND status='pago' AND (dia='produto' OR dia>=?)").bind(relogio().hoje).first()) throw new Erro('Tem cliente que já pagou e ainda não foi atendido. Bloqueie, em vez de apagar.', 409);
+    if (!l.amostra && await db.prepare("SELECT 1 FROM reservas WHERE loja=$L AND status='pago' AND (dia='produto' OR dia>=?)").bind(relogio().hoje).first()) throw new Erro('Tem cliente que já pagou e ainda não foi atendido. Bloqueie, em vez de apagar.', 409);
     await x.env.DB.batch([...['pagamentos', 'reservas', 'horarios', 'fotos', 'config', 'sessoes', 'senha', 'mp_state', 'mp_conta'].map(t => db.prepare(`DELETE FROM ${t} WHERE loja=$L`)), x.env.DB.prepare('DELETE FROM lojas WHERE id=?').bind(l.id)]);
     return lista(x.env);
   }
