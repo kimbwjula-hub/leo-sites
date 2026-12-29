@@ -282,7 +282,7 @@ export const privado = {
 
 
 /* ---------- aparência ---------- */
-export const aparencia = l => ({ slug: l.slug, nome: l.nome, wa: l.wa, end: l.endereco, cor: l.cor, fundo: l.fundo, logo: l.logo ? '/api/foto/' + l.logo : '', insta: l.insta || '', amostra: !!l.amostra, ativa: l.estado === 'ativa' });
+export const aparencia = l => ({ slug: l.slug, nome: l.nome, wa: l.wa, end: l.endereco, cor: l.cor, fundo: l.fundo, logo: l.logo ? '/api/foto/' + l.logo : '', insta: l.insta || '', quad: !!l.quadrado, amostra: !!l.amostra, ativa: l.estado === 'ativa' });
 const fatura = n => n.normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 13).trim() || 'BARBEARIA';
 export const arroba = t => { const m = /(?:instagram\.com\/)?@?([A-Za-z0-9._]{1,30})\/?(?:\?.*)?$/.exec(String(t ?? '').trim()); return m ? m[1].toLowerCase() : ''; };
 export function dadosVisual(b, solto) { // solto: amostra, onde o contato é opcional
@@ -296,7 +296,7 @@ export function dadosVisual(b, solto) { // solto: amostra, onde o contato é opc
 export async function guardaVisual(env, b) {
   const v = dadosVisual(b, env.loja.amostra), l = env.loja, db = env.DB; let logo = l.logo, velha;
   if (b.logo) { velha = logo; logo = sorteia(); await db.prepare('INSERT INTO fotos (loja,id,ordem,dado) VALUES ($L,?,?,?)').bind(logo, DE_ITEM, jpeg(b.logo)).run(); }
-  await db.prepare('UPDATE lojas SET nome=?,wa=?,endereco=?,insta=?,cor=?,fundo=?,logo=? WHERE id=$L').bind(v.nome, v.wa, v.endereco, b.insta === undefined ? l.insta : v.insta, v.cor, v.fundo, logo).run();
+  await db.prepare('UPDATE lojas SET nome=?,wa=?,endereco=?,insta=?,cor=?,fundo=?,logo=?,quadrado=? WHERE id=$L').bind(v.nome, v.wa, v.endereco, b.insta === undefined ? l.insta : v.insta, v.cor, v.fundo, logo, (b.quad ?? l.quadrado) ? 1 : 0).run();
   if (velha) await db.prepare('DELETE FROM fotos WHERE loja=$L AND id=? AND ordem>=?').bind(velha, DE_ITEM).run();
   env.loja = await db.prepare('SELECT * FROM lojas WHERE id=$L').first();
 }

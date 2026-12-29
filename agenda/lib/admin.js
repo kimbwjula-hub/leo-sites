@@ -16,7 +16,7 @@ async function slugOk(env, s, id = 0) { s = curto(s); if (!curtoOk(s)) throw new
 async function lista(env) {
   const { results } = await env.DB.prepare(`SELECT l.*, (SELECT hash IS NOT NULL FROM senha s WHERE s.loja=l.id) senha, (SELECT estado FROM mp_conta m WHERE m.loja=l.id) mp,
     (SELECT COUNT(*) FROM reservas r WHERE r.loja=l.id AND r.status IN ('pago','atendido','faltou') AND r.pago_em>?) n FROM lojas l ORDER BY l.nome COLLATE NOCASE`).bind(Date.now() - 30 * 864e5).all();
-  return { hoje: relogio().hoje, base: env.BASE, l: results.map(l => ({ id: l.id, slug: l.slug, nome: l.nome, wa: l.wa, end: l.endereco, insta: l.insta, amostra: !!l.amostra, criado: l.criado, cor: l.cor, fundo: l.fundo, logo: l.logo ? '/api/foto/' + l.logo : '', estado: l.estado, preco: l.preco, vence: l.vence, senha: !!l.senha, mp: l.mp === 'ok', n: l.n })) };
+  return { hoje: relogio().hoje, base: env.BASE, l: results.map(l => ({ id: l.id, slug: l.slug, nome: l.nome, wa: l.wa, end: l.endereco, insta: l.insta, quad: !!l.quadrado, amostra: !!l.amostra, criado: l.criado, cor: l.cor, fundo: l.fundo, logo: l.logo ? '/api/foto/' + l.logo : '', estado: l.estado, preco: l.preco, vence: l.vence, senha: !!l.senha, mp: l.mp === 'ok', n: l.n })) };
 }
 async function sessao(x) {
   const t = sorteia(32), db = x.env.C;
