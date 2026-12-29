@@ -1,3 +1,4 @@
+import { vigia } from '/nova.js';
 import { CORES, FUNDOS, marca, curto, curtoOk, fone, zap } from '/visual.js';
 import { camposV, ligaV, amostra } from '/visual-tela.js';
 import { lerLista, PADRAO } from '/lista.js';
@@ -118,3 +119,4 @@ if (new URLSearchParams(location.search).get('convite')) await entrar();
 for (;;) try { recebe(await api('lojas')); break; } catch (e) { if (e.st === 401) { await entrar(); continue; } await new Promise(ok => { $('#v').innerHTML = `<div class="vz" style="padding-top:30vh"><p>${esc(e.message)}</p><button class="bt" id="tn">Tentar de novo</button></div>`; $('#tn').onclick = ok; }); }
 lista(); const h0 = +location.hash.slice(1); if (h0 && acha(h0)) ver(h0);
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+vigia(() => fl.hidden && !$('#fo'));

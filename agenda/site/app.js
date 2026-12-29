@@ -1,4 +1,4 @@
-import{feriado}from'/feriados.js';import{cores,estilo,partes as nomeEm,marca,zap,fone,mapa,CORES,FUNDOS}from'/visual.js';import{camposV,ligaV,amostra}from'/visual-tela.js';
+import{vigia,confere}from'/nova.js';import{feriado}from'/feriados.js';import{cores,estilo,partes as nomeEm,marca,zap,fone,mapa,CORES,FUNDOS}from'/visual.js';import{camposV,ligaV,amostra}from'/visual-tela.js';
 
 /* o navegador avisa quando dá para instalar; guardo para usar no botão */
 window.insta??=null;addEventListener('appinstalled',()=>{insta=null;diz('Aplicativo na tela do celular.')});
@@ -95,7 +95,7 @@ function muda(){salva();const x=$('#ds')?.scrollLeft,y=$('#v').scrollTop;ir(aba)
 
 $('#app').addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;const g=id=>B.find(r=>r.id==id);
  if(0);
- else if(b=q('[data-at]')){b.classList.add('gx');b.disabled=true;atualiza().then(ok=>{if($('[data-at]')){$('[data-at]').disabled=false;$('[data-at]').classList.remove('gx')}diz(ok?'Tudo atualizado.':'Sem internet. Tente de novo.')})}
+ else if(b=q('[data-at]')){b.classList.add('gx');b.disabled=true;Promise.all([atualiza(),confere(true)]).then(([ok,vai])=>{if(vai)return;if($('[data-at]')){$('[data-at]').disabled=false;$('[data-at]').classList.remove('gx')}diz(ok?'Tudo atualizado.':'Sem internet. Tente de novo.')})}
  else if(b=q('[data-nt]')){const id=b.dataset.nt,r=id&&g(id);api('visto',id?{id}:{}).then(j=>{recebe(j);if(fl.hidden)muda()},()=>{});if(r)ficha(r);else{B.forEach(x=>x.nv=false);muda()}}
  else if(b=q('[data-dd]')){const p=b.dataset.dd;bd+=+p;ir(aba);const n=$(`[data-dd="${p}"]`);if(!n.disabled)n.focus()}
  else if(b=q('[data-dp]')){dp=b.dataset.dp;dm=0;ds=null;ir(aba)}
@@ -325,6 +325,7 @@ function fim(r,t){f(0,null,`<div class="ok"><span class="ck">${I('ok')}</span><h
 let puxando;async function atualiza(){if(puxando)return puxando;return puxando=(async()=>{try{const v=new Set(B.map(r=>r.id+(r.s=='pago'?'p':r.px?'x':''))),j=await api(MODO=='b'?'painel':'loja');recebe(j);ultima=Date.now();const nov=MODO=='b'&&iniciou?B.filter(r=>r.nv&&!v.has(r.id+'p')):[];if(nov.length)toca();if(MODO=='c'){await meusDados();if(!fl.hidden)vivo?.()}if(fl.hidden&&!$('#fo')){if(MODO=='b'||aba=='agenda')muda();const x=MODO=='b'&&iniciou&&B.find(r=>r.s=='espera'&&r.px&&!v.has(r.id+'x'));if(nov.length)$('#v').scrollTo({top:0,behavior:'smooth'});else if(x)diz(`${pn(x)} gerou um Pix.`)}else if(nov.length&&!$('#fo'))diz(`${pn(nov[0])} pagou ${din(nov[0].v)}.`);return true}catch{return false}finally{puxando=null}})()}
 recebe(INI);if(MODO=='c')await meusDados(true).catch(()=>{});iniciou=true;ir(aba);if(perdi)perdeu(perdi);$('#spl').classList.add('x');
 let bat=0;setInterval(()=>{if(!document.hidden&&(++bat%(MODO=='b'?3:9)==0||vivo))atualiza()},5e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualiza()});
+vigia(()=>fl.hidden&&!$('#fo')&&(MODO=='b'||!car.length)&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName));
 setInterval(()=>B.forEach(r=>{if(r.s=='espera')$$(`[data-ex="${r.id}"]`).forEach(e=>e.textContent=falta(r))}),1e3);
 if(MODO=='b'&&location.hash){const h=location.hash.slice(1),t={pre:itensB,vis:visualB,fot:fotosB,fix:fixo}[h];history.replaceState(0,'',location.pathname);if(t){if(chefe)veio=h;t()}}
 if(MODO=='b'){const q=new URLSearchParams(location.search).get('mp');if(q){history.replaceState(0,'',location.pathname);mpago();diz({ok:'Mercado Pago conectado.',negado:'Você não autorizou. Toque em conectar para tentar de novo.'}[q]||'Não deu certo. Toque em conectar para tentar de novo.')}}
