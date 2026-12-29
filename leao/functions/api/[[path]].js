@@ -200,12 +200,15 @@ const privado = {
   },
   // Dia especial: só estas horas abrem (lista vazia = não atende; sem lista = volta ao horário da semana).
   async 'POST especial'(x) {
-    const dia = horaOk(x), db = x.env.DB, k = await cfg(db), todas = Array.from({ length: 48 }, (_, i) => i * 30), seg = todas.filter(m => naFaixa(k, dia, m));
-    const ab = Array.isArray(x.b.abertas) ? todas.filter(m => x.b.abertas.includes(m)) : seg, normal = ab.length === seg.length && ab.every(m => seg.includes(m));
-    const poe = (l, t) => db.prepare("INSERT OR IGNORE INTO horarios (dia,m,tipo) SELECT ?1,value,?3 FROM json_each(?2)").bind(dia, JSON.stringify(l), t);
-    await db.batch([db.prepare('DELETE FROM horarios WHERE dia=?').bind(dia), ...(normal ? [] : [poe(ab.filter(m => !seg.includes(m)), 'e'), poe(todas.filter(m => !ab.includes(m)), 'b')])]);
-    const { results } = await db.prepare("SELECT DISTINCT m,dur FROM reservas WHERE dia=? AND status='espera'").bind(dia).all();
-    for (const c of new Set(results.flatMap(r => partes(r.m, r.dur)))) if (!ab.includes(c)) await derruba(x.env, dia, c);
+    const db = x.env.DB, k = await cfg(db), todas = Array.from({ length: 48 }, (_, i) => i * 30), l = new Map();
+    const pedidos = Array.isArray(x.b.dias) ? x.b.dias : [x.b]; if (!pedidos.length || pedidos.length > DIAS) throw new Erro('Escolha os dias.');
+    for (const b of pedidos) { const dia = horaOk({ b: b || {} }); l.set(dia, Array.isArray(b.abertas) ? todas.filter(m => b.abertas.includes(m)) : null); }
+    const muda = []; // vários dias em poucas consultas
+    for (const [dia, v] of l) { const seg = todas.filter(m => naFaixa(k, dia, m)); if (!v) { l.set(dia, seg); continue; } if (v.length === seg.length && v.every(m => seg.includes(m))) continue; for (const m of todas) if (!v.includes(m)) muda.push([dia, m, 'b']); else if (!seg.includes(m)) muda.push([dia, m, 'e']); }
+    const dias = JSON.stringify([...l.keys()]);
+    await db.batch([db.prepare('DELETE FROM horarios WHERE dia IN (SELECT value FROM json_each(?))').bind(dias), ...(muda.length ? [db.prepare("INSERT OR IGNORE INTO horarios (dia,m,tipo) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?)").bind(JSON.stringify(muda))] : [])]);
+    const { results } = await db.prepare("SELECT DISTINCT dia,m,dur FROM reservas WHERE status='espera' AND dia IN (SELECT value FROM json_each(?))").bind(dias).all();
+    for (const c of new Set(results.flatMap(r => partes(r.m, r.dur).filter(m => !l.get(r.dia).includes(m)).map(m => r.dia + ' ' + m)))) { const [dia, m] = c.split(' '); await derruba(x.env, dia, +m); }
     return painel(x.env);
   },
   async 'POST horas'(x) {
