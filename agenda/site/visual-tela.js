@@ -1,3 +1,4 @@
+import { abreImagem } from '/imagem.js';
 // Campos de logo, cor e fundo, com amostra ao vivo. Usados no painel do barbeiro e no de quem vende.
 import { CORES, FUNDOS, marca, partes, estilo, combina } from '/visual.js';
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -57,7 +58,7 @@ export function ligaV(raiz, v, muda, avisa) {
   $('#vc').onchange = e => { if (e.target.type === 'color') { v.cor = e.target.value; pinta(); } };
   $('#vf').onclick = e => { const b = e.target.closest('[data-fu]'); if (b) { v.fundo = b.dataset.fu; pinta(); } };
   let img, pos; const abre = async novo => { const r = await encaixa(img, v.quad, novo ? null : pos); if (!r) return; pos = r.pos; v.quad = r.quad; const c = leLogo(img, pos, v.quad); v.logo = c.logo; if (novo) { sug = c.cores; v.cor = c.cor; v.fundo = c.fundo; } pinta(); };
-  $('#vi').onchange = async e => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; let b; try { b = await createImageBitmap(a); } catch { return avisa('Não consegui abrir esse logo. Tente outro.'); } const ant = img; img = b; const l = v.logo; await abre(true); if (v.logo === l && ant) img = ant; };
-  $('#va').onclick = async () => { if (!img) try { img = await createImageBitmap(await (await fetch(v.logo || v.atual)).blob()); pos = [0, 0, N, N]; } catch { return avisa('Não consegui abrir o logo. Escolha de novo.'); } abre(false); };
+  $('#vi').onchange = async e => { const i = e.target, a = i.files[0]; if (!a) return; let b; const q = raiz.querySelector('.lgo b'), t = q.textContent; q.textContent = 'Abrindo'; try { b = await abreImagem(a); } catch (x) { return avisa(x.message || 'Não consegui abrir esse logo. Tente outro.'); } finally { q.textContent = t; i.value = ''; } const ant = img; img = b; const l = v.logo; await abre(true); if (v.logo === l && ant) img = ant; };
+  $('#va').onclick = async () => { if (!img) try { img = await abreImagem(await (await fetch(v.logo || v.atual)).blob()); pos = [0, 0, N, N]; } catch { return avisa('Não consegui abrir o logo. Escolha de novo.'); } abre(false); };
   pinta();
 }

@@ -1,3 +1,4 @@
+import { abreImagem } from '/imagem.js';
 import { vigia } from '/nova.js';
 import { CORES, FUNDOS, marca, curto, curtoOk, fone, zap } from '/visual.js';
 import { camposV, ligaV, amostra } from '/visual-tela.js';
@@ -9,7 +10,7 @@ const DC = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], SEQ = [1, 2, 3, 4
 const meias = (a, b) => { const r = []; for (let m = a; m <= b; m += 30) r.push(m); return r; }, ops = (l, v) => l.map(m => `<option value="${m}"${m === v ? ' selected' : ''}>${hm(m)}</option>`).join('');
 const dBR = d => d.split('-').reverse().slice(0, 2).join('/'), dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 let D = { l: [], hoje: '', base: '' }, tt;
-function diz(t) { $('#to').textContent = t; $('#to').classList.add('o'); clearTimeout(tt); tt = setTimeout(() => $('#to').classList.remove('o'), 2800); }
+function diz(t) { $('#to').textContent = t; $('#to').classList.add('o'); clearTimeout(tt); tt = setTimeout(() => $('#to').classList.remove('o'), t.length > 60 ? 7000 : 2800); }
 async function api(rota, b) {
   let r; try { r = await fetch('/api/admin/' + rota, b === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); } catch { throw new Error('Sem internet. Confira e tente de novo.'); }
   const j = await r.json().catch(() => ({ erro: 'Algo deu errado. Tente de novo.' })); if (!r.ok) { const e = new Error(j.erro); e.st = r.status; if (j.sair && D.hoje) location.reload(); throw e; } return j;
@@ -114,7 +115,7 @@ async function pronta(id, troca) {
   $('#mt').value = t; $('#ok').onclick = () => { window.open(`${zap(l.wa)}?text=${encodeURIComponent($('#mt').value)}`, '_blank', 'noopener'); }; $('#cp').onclick = () => copia($('#mt').value, 'Mensagem copiada.'); $('#vs').onclick = () => { location.href = '/' + l.slug; };
 }
 /* ---------- nova barbearia, em uma tela ---------- */
-const reduz = async a => { const b = await createImageBitmap(a); for (const [m, q] of [[1080, .82], [900, .72], [720, .6]]) { const k = Math.min(1, m / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q); if (d.length < 85e4) return d; } throw 0; };
+const reduz = async a => { const b = await abreImagem(a); for (const [m, q] of [[1080, .82], [900, .72], [720, .6]]) { const k = Math.min(1, m / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q); if (d.length < 85e4) return d; } throw 0; };
 function nova() {
   const v = { cor: CORES[0], fundo: FUNDOS[0][1], logo: '' }, h = { d: [2, 3, 4, 5, 6], p: true }, fo = []; let meu = false;
   const [a, m, d] = D.hoje.split('-').map(Number), ve = new Date(Date.UTC(a, m, Math.min(d, new Date(Date.UTC(a, m + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
@@ -134,7 +135,7 @@ function nova() {
   $('#nn').oninput = e => { if (!meu) $('#sl').value = curto(e.target.value); des(); }; $('#sl').oninput = e => { e.target.value = curto(e.target.value); meu = !!e.target.value; };
   $('#nw').oninput = e => { const t = e.target.value.replace(/\D/g, '').replace(/^55(?=\d{10})/, '').slice(0, 11); e.target.value = t.length > 7 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t.length > 2 ? `(${t.slice(0, 2)}) ${t.slice(2)}` : t; };
   const le = () => { const r = lerLista($('#ls').value), G = { a: 'Serviço', c: 'Combo', f: 'Família', p: 'Produto' }; $('#lr').innerHTML = r.itens.map(i => `<p class="lr"><span>${esc(i.n)}</span><small>${G[i.g]}</small><b>${din(i.p)}</b></p>`).join('') + r.erros.map(t => `<p class="lr x">Falta o preço: ${esc(t)}</p>`).join(''); $('#pd').hidden = !!$('#ls').value.trim(); }; $('#ls').oninput = le; $('#pd').onclick = () => { $('#ls').value = PADRAO; le(); };
-  const ff = () => { $('#ff').innerHTML = fo.map((x, i) => `<button type="button" data-r="${i}" aria-label="Tirar foto ${i + 1}"><img src="${x}" alt=""><i>×</i></button>`).join('') + `<label class="am" aria-label="Adicionar fotos">${I('mais')}<input type="file" accept="image/*" multiple id="up"></label>`; $('#up').onchange = async e => { let r = 0; for (const a of e.target.files) if (fo.length < 20) try { fo.push(await reduz(a)); } catch { r++; } ff(); if (r) diz(`${r > 1 ? r + ' fotos não abriram' : 'Uma foto não abriu'}. Tente outra.`); }; $$('#ff [data-r]').forEach(b => b.onclick = () => { fo.splice(+b.dataset.r, 1); ff(); }); }; ff();
+  const ff = () => { $('#ff').innerHTML = fo.map((x, i) => `<button type="button" data-r="${i}" aria-label="Tirar foto ${i + 1}"><img src="${x}" alt=""><i>×</i></button>`).join('') + `<label class="am" aria-label="Adicionar fotos">${I('mais')}<input type="file" accept="image/*" multiple id="up"></label>`; $('#up').onchange = async e => { let r = 0, mo = ''; for (const a of e.target.files) if (fo.length < 20) try { fo.push(await reduz(a)); } catch (x) { r++; mo = x.message; } ff(); if (r) diz(r > 1 ? `${r} fotos não abriram. Tente outras.` : mo || 'Uma foto não abriu. Tente outra.'); }; $$('#ff [data-r]').forEach(b => b.onclick = () => { fo.splice(+b.dataset.r, 1); ff(); }); }; ff();
   $$('.dsx button').forEach(b => b.onclick = () => { const x = +b.dataset.g; h.d = h.d.includes(x) ? h.d.filter(y => y !== x) : [...h.d, x]; b.setAttribute('aria-pressed', h.d.includes(x)); }); $('#spa').onclick = e => { h.p = !h.p; e.currentTarget.setAttribute('aria-checked', h.p); $('#al').hidden = !h.p; };
   $('#ok').onclick = async e => {
     const er = (t, q) => { $('#er').textContent = t; if (q) { $(q).focus(); $(q).scrollIntoView({ block: 'center' }); } diz(t); }, b = e.target, [x, y, p, q] = ['#ha', '#hb', '#hc', '#he'].map(i => +$(i).value), r = lerLista($('#ls').value); $('#er').textContent = '';
