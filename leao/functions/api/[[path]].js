@@ -15,7 +15,7 @@ async function loja(env, quem) {
     db.prepare('SELECT dia,m,tipo FROM horarios WHERE dia BETWEEN ? AND ?').bind(c.hoje, ate).all(),
     db.prepare("SELECT id,dia,m,dur FROM reservas WHERE dia BETWEEN ? AND ? AND status IN ('pago','atendido','faltou')").bind(c.hoje, ate).all(),
     db.prepare('SELECT id,arq FROM fotos WHERE ordem<1000000 ORDER BY ordem').all(), conta(env)]);
-  return { ...k, cat: k.cat.map(({ s, f, ...x }) => ({ ...x, min: tempo(x, k.cat), src: f ? '/api/foto/' + f : s ? `/img/s/${x.id}.webp` : '' })),
+  return { ...k, msg: quem ? k.msg : undefined, cat: k.cat.map(({ s, f, ...x }) => ({ ...x, min: tempo(x, k.cat), src: f ? '/api/foto/' + f : s ? `/img/s/${x.id}.webp` : '' })),
     precos: Object.fromEntries(k.cat.map(x => [x.id, x.p])), off: Object.fromEntries(k.cat.filter(x => x.off).map(x => [x.id, 1])), // telas abertas antes desta versão
     hoje: c.hoje, min: c.min, t: Date.now(), extra: h.results.filter(x => x.tipo === 'e').map(x => [x.dia, x.m]), bloq: h.results.filter(x => x.tipo === 'b').map(x => [x.dia, x.m]),
     ocup: quem ? undefined : o.results.flatMap(x => partes(x.m, x.dur).map(c => [x.dia, c])), fotos: f.results.map(x => ({ id: x.id, src: x.arq ? `/img/${x.arq}.webp` : `/api/foto/${x.id}` })),
@@ -190,6 +190,12 @@ const privado = {
     const a = (await cfg(x.env.DB)).formas, f = { pix: x.b.pix ? 1 : 0, cartao: x.b.cartao ? 1 : 0, taxa: (x.b.taxa ?? a.taxa) ? 1 : 0, tc: TC.includes(x.b.tc) ? x.b.tc : a.tc };
     if (!f.pix && !f.cartao) throw new Erro('Deixe pelo menos uma forma de pagamento ligada.');
     await guarda(x.env.DB, 'formas', f); return painel(x.env);
+  },
+  // Mensagem que abre pronta no WhatsApp do cliente. Vazia = a original.
+  async 'POST mensagem'(x) {
+    const t = String(x.b.msg ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim();
+    if (t.length > 600) throw new Erro('A mensagem ficou grande demais.');
+    await guarda(x.env.DB, 'msg', t); return painel(x.env);
   },
   // Horário fixo: a semana inteira de uma vez.
   async 'POST semana'(x) {
