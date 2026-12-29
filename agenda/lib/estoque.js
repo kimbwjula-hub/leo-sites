@@ -16,8 +16,9 @@ export function fotoDe(x) {
 export async function serve(k, req, depois) {
   if (!Object.hasOwn(ESTOQUE, k)) return new Response('', { status: 404 });
   const ca = globalThis.caches?.default, ch = new Request(new URL('/api/estoque/' + k, req.url)), tem = await ca?.match(ch); if (tem) return tem;
-  const r = await fetch(`https://images.unsplash.com/photo-${ESTOQUE[k]}?${k.startsWith('capa') ? 'w=1000&h=750' : 'w=675&h=506'}&fit=crop&q=70&fm=webp`).catch(() => null);
-  if (!r?.ok) return new Response('', { status: 502, headers: { 'cache-control': 'no-store' } });
+  const u = `https://images.unsplash.com/photo-${ESTOQUE[k]}?${k.startsWith('capa') ? 'w=1000&h=750' : 'w=675&h=506'}&fit=crop&q=70&fm=webp`;
+  let r; for (let i = 0; i < 2 && !r?.ok; i++) r = await fetch(u).catch(() => null);
+  if (!r?.ok) return new Response(null, { status: 302, headers: { location: u, 'cache-control': 'no-store' } }); // falhou aqui: o celular busca direto
   const s = new Response(r.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
   if (ca) depois(ca.put(ch, s.clone())); return s;
 }
