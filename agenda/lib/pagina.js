@@ -8,7 +8,7 @@ export function pagina(env, linha, modo) {
   return new Response(`<!doctype html>
 <html lang="pt-BR" data-modo="${modo}" data-loja="${l.slug}" style="${estilo(l.cor, l.fundo)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(l.nome)}${cli ? '' : ', painel'}</title><meta name="theme-color" content="${cli ? l.fundo : '#ffffff'}"><meta name="robots" content="noindex">${cli ? `<meta name="description" content="Agende seu horário"><meta property="og:title" content="${esc(l.nome)}"><meta property="og:description" content="Agende seu horário"><meta property="og:url" content="${u}">${img ? `<meta property="og:image" content="${img}">` : ''}` : ''}
-<link rel="manifest" href="/${l.slug}/${cli ? 'app' : 'painel'}.webmanifest"><link rel="icon" href="${m}">${l.logo ? `<link rel="apple-touch-icon" href="${m}">` : ''}<link rel="stylesheet" href="/app.css"></head>
+<link rel="manifest" href="/${l.slug}/${cli ? 'app' : 'painel'}.webmanifest"><link rel="icon" href="${m}">${l.logo ? `<link rel="apple-touch-icon" href="${m}">` : ''}<link rel="stylesheet" href="/app.css">${cli ? '' : `<script>addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.insta=e;dispatchEvent(new Event('podeinstalar'))})</script>`}</head>
 <body data-mp-marketplace-page="checkout-api"><div class="app" id="app">
 <div class="spl" id="spl" aria-hidden="true"><img src="${m}" alt=""><span>${esc(a)}</span><b>${esc(b)}</b></div>
 <div class="to" id="to" role="status"></div><main class="v" id="v" tabindex="-1"></main><div class="ca" id="ca" role="region" aria-label="Seu pedido"></div><nav class="nv" id="nv" aria-label="Menu"></nav><section class="v fl" id="fl" hidden></section>
