@@ -1,0 +1,12 @@
+name = "agendanitro"
+pages_build_output_dir = "site"
+compatibility_date = "2025-01-01"
+
+[vars]
+BASE = "https://agendanitro.pages.dev"
+MP_APP_ID = "1996818237235121"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "agendanitro"
+database_id = "6073f483-edc7-4057-b7a2-059850709948"
