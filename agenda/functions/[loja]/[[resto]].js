@@ -1,4 +1,4 @@
-import { pagina, manifesto, acha, nada } from '../../lib/pagina.js';
+import { pagina, manifesto, icone, acha, nada } from '../../lib/pagina.js';
 // /barbearia abre o app do cliente; /barbearia/painel, o do barbeiro.
 export async function onRequestGet({ env, params, request }) {
   const slug = String(params.loja), r = [].concat(params.resto || []).join('/');
@@ -9,5 +9,6 @@ export async function onRequestGet({ env, params, request }) {
   if (r === 'painel') return pagina(env, l, 'b');
   if (r === 'app.webmanifest') return manifesto(l, 'c');
   if (r === 'painel.webmanifest') return manifesto(l, 'b');
+  if (/^icone-[0-9a-f]{8}\.svg$/.test(r)) return icone(env, l);
   return nada();
 }

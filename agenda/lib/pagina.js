@@ -16,6 +16,10 @@ export function pagina(env, linha, modo) {
 }
 export function manifesto(linha, modo) {
   const l = aparencia(linha), cli = modo === 'c', m = marca(l), n = (cli ? '' : 'Painel ') + l.nome;
-  return new Response(JSON.stringify({ name: n, short_name: n.slice(0, 24), start_url: `/${l.slug}${cli ? '' : '/painel'}`, scope: `/${l.slug}`, display: 'standalone', background_color: cli ? l.fundo : '#ffffff', theme_color: cli ? l.fundo : '#ffffff', icons: [l.logo ? { src: m, sizes: '512x512', type: 'image/jpeg' } : { src: m, sizes: 'any', type: 'image/svg+xml' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'no-cache' } });
+  return new Response(JSON.stringify({ name: n, short_name: n.slice(0, 24), start_url: `/${l.slug}${cli ? '' : '/painel'}`, scope: `/${l.slug}`, display: 'standalone', background_color: cli ? l.fundo : '#ffffff', theme_color: cli ? l.fundo : '#ffffff', icons: [{ src: l.logo ? `/${l.slug}/icone-${linha.logo.slice(0, 8)}.svg` : m, sizes: 'any', type: 'image/svg+xml' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'no-cache' } });
 }
 export const nada = () => new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Página não encontrada</title><style>body{margin:0;min-height:100dvh;display:grid;place-content:center;text-align:center;font:18px/1.5 system-ui,sans-serif;padding:24px;color:#17181a}h1{font-size:26px;margin:0 0 6px}p{margin:0;color:#686b71}</style><h1>Página não encontrada</h1><p>Confira o link com a sua barbearia.</p>', { status: 404, headers: H });
+export async function icone(env, linha) {
+  const f = linha.logo && await env.DB.prepare('SELECT dado FROM fotos WHERE id=?').bind(linha.logo).first(); if (!f?.dado) return nada();
+  return new Response(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/jpeg;base64,${f.dado}"/></svg>`, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=31536000, immutable', 'content-security-policy': "default-src 'none'; img-src data:", 'x-content-type-options': 'nosniff' } });
+}

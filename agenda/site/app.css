@@ -234,3 +234,6 @@ h1:focus,h1:focus-visible{outline:0!important}.lgo span:empty{display:none}.lgo{
 textarea.ip{display:block;width:100%;height:auto;resize:vertical;font:inherit;font-weight:450}
 .adm{display:flex;flex-direction:column;padding-bottom:0!important}.adm>*{flex-shrink:0}
 .adm>.ent{width:100%}
+
+/* baixar o aplicativo */
+.pas{list-style:none;padding:0;margin:20px 0 24px;display:grid;gap:12px}.pas li{display:flex;align-items:center;gap:15px;padding:15px;border-radius:16px;background:var(--c2)}.pas span{flex:none;width:50px;height:50px;border-radius:13px;background:#fff;display:grid;place-items:center}.pas b{display:block;font-size:17px;font-weight:640;line-height:1.3}.pas small{display:block;font-size:14.5px;color:var(--t2);margin-top:2px;line-height:1.35}
