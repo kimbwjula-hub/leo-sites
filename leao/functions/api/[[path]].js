@@ -58,6 +58,7 @@ const publico = {
   async 'POST pix'(x) {
     const r = await aberta(x), db = x.env.DB, ja = await db.prepare("SELECT * FROM pagamentos WHERE reserva=? AND forma='Pix' AND status='pending' AND qr IS NOT NULL").bind(r.id).first();
     if (ja) return { qr: ja.qr, img: ja.qr64, exp: r.expira };
+    await aceita(db, 'pix');
     // O Mercado Pago só aceita Pix com 30 minutos ou mais; o sistema cancela o Pix aos 6 minutos.
     const p = await chama(x.env, 'POST', '/v1/payments', { ...base(x, r), payment_method_id: 'pix', date_of_expiration: new Date(Date.now() + 31 * 6e4 - 108e5).toISOString().replace('Z', '-03:00') }, 'pix-' + r.id);
     await registra(x.env, p);
@@ -67,6 +68,7 @@ const publico = {
   },
   async 'POST cartao'(x) {
     const r = await aberta(x), d = x.b;
+    await aceita(x.env.DB, 'cartao');
     await limite(x.env.DB, 'car-' + x.ip, 12, 3600);
     if (!/^[\w-]{16,64}$/.test(d.token || '') || !/^[a-z_]{2,30}$/.test(d.payment_method_id || '')) throw new Erro('Confira os dados do cartão.');
     const doc = String(d.payer?.identification?.number || '').replace(/\D/g, ''), b = base(x, r);
@@ -137,6 +139,7 @@ const troca = async (x, r, para, de) => { let u; try { u = await x.env.DB.prepar
 const horaOk = x => { const { dia, m } = x.b, c = relogio(); if (!/^\d{4}-\d\d-\d\d$/.test(dia || '') || dia < c.hoje || dia > maisDias(c.hoje, DIAS - 1)) throw new Erro('Dia inválido.'); return dia; };
 const acha = (cat, id) => { const s = cat.find(y => y.id === id); if (!s) throw new Erro('Esse item não existe mais.', 404); return s; };
 function jpeg(d) { d = String(d || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(d) || d.length > 9e5) throw new Erro('Essa foto não serviu. Tente outra.'); return d.split(',')[1]; }
+const aceita = async (db, f) => { if (!(await cfg(db)).formas[f]) throw new Erro(f === 'pix' ? 'A barbearia não está aceitando Pix agora. Pague com cartão.' : 'A barbearia não está aceitando cartão agora. Pague com Pix.', 409, 'forma'); };
 const faixaOk = h => Array.isArray(h) && h.length <= 2 && h.every((f, i) => Array.isArray(f) && f.length === 2 && f.every(minuto) && f[0] < f[1] && (!i || f[0] > h[i - 1][1]));
 const minuto = m => Number.isInteger(m) && m >= 0 && m < 1440 && m % 30 === 0;
 const privado = {
@@ -180,6 +183,12 @@ const privado = {
     if (q.length) await db.batch(q);
     for (const m of fe) await derruba(x.env, dia, m);
     return { ...await painel(x.env), aviso: fe.length < pedidos.length ? 'Um cliente marcou antes de você bloquear. Esse horário continua com ele.' : '' };
+  },
+  // Liga ou desliga Pix e cartão na hora da compra. Um dos dois fica sempre ligado.
+  async 'POST formas'(x) {
+    const f = { pix: x.b.pix ? 1 : 0, cartao: x.b.cartao ? 1 : 0 };
+    if (!f.pix && !f.cartao) throw new Erro('Deixe pelo menos uma forma de pagamento ligada.');
+    await guarda(x.env.DB, 'formas', f); return painel(x.env);
   },
   // Horário fixo: a semana inteira de uma vez.
   async 'POST semana'(x) {
