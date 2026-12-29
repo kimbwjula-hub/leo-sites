@@ -23,26 +23,33 @@ export const pega = (db, id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(
 export const faixas = (k, dia) => feriado(dia) ? (k.FE.on ? k.FE.h : []) : k.AG[semana(dia)] ? k.H[semana(dia)] : [];
 export const naFaixa = (k, dia, m) => faixas(k, dia).some(f => m >= f[0] && m < f[1] && (m - f[0]) % 30 === 0);
 
-/* O horário existe, está aberto e ainda não passou? (se está ocupado, quem decide é o índice único do banco) */
-export async function valeHora(db, dia, m, folga = 10, dias = DIAS_CLIENTE) {
+/* As meias horas que um atendimento toca: 45 minutos às 9h tocam 9h e 9h30. */
+export const partes = (m, dur) => { const l = []; for (let c = m; c < m + dur; c += 30) l.push(c); return l; };
+/* Trava dentro do próprio UPDATE: nenhum outro pago cruza este tempo. */
+const LIVRE = (dia, m, dur) => `NOT EXISTS (SELECT 1 FROM reservas o WHERE o.dia=${dia} AND o.id<>reservas.id AND o.status IN ('pago','atendido','faltou') AND o.m<${m}+${dur} AND o.m+o.dur>${m})`;
+export const SEM_CHOQUE = LIVRE('reservas.dia', 'reservas.m', 'reservas.dur');
+
+/* O horário existe, está aberto do começo ao fim do atendimento e ainda não passou? */
+export async function valeHora(db, dia, m, dur, folga = 10, dias = DIAS_CLIENTE) {
   const r = relogio();
   if (typeof dia !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(dia) || !Number.isInteger(m)) return false;
   if (dia < r.hoje || dia > maisDias(r.hoje, dias - 1) || (dia === r.hoje && m <= r.min + folga)) return false;
-  const k = await cfg(db), { results } = await db.prepare('SELECT tipo FROM horarios WHERE dia=? AND m=?').bind(dia, m).all(), t = results.map(x => x.tipo);
-  return !t.includes('b') && (t.includes('e') || naFaixa(k, dia, m));
+  const k = await cfg(db), { results } = await db.prepare('SELECT m,tipo FROM horarios WHERE dia=?').bind(dia).all(), tem = (c, t) => results.some(x => x.m === c && x.tipo === t);
+  return partes(m, dur).every(c => !tem(c, 'b') && (tem(c, 'e') || naFaixa(k, dia, c)));
 }
 
 export async function mudaHora(env, r, dia, m, folga) {
-  if (!await valeHora(env.DB, dia, m, folga, DIAS)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
-  try { await env.DB.prepare('UPDATE reservas SET dia=?,m=? WHERE id=?').bind(dia, m, r.id).run(); } catch (e) { if (cheia(e)) throw new Erro('Alguém acabou de marcar esse horário. Escolha outro.', 409); throw e; }
-  if (r.status === 'pago') await derruba(env, dia, m, r.id);
+  if (!await valeHora(env.DB, dia, m, r.dur, folga, DIAS)) throw new Erro('Esse horário não está livre para o tempo do serviço. Escolha outro.', 409);
+  let u; try { u = await env.DB.prepare(`UPDATE reservas SET dia=?1,m=?2 WHERE id=?3 AND ${LIVRE('?1', '?2', 'reservas.dur')}`).bind(dia, m, r.id).run(); } catch (e) { if (!cheia(e)) throw e; }
+  if (!u?.meta.changes) throw new Erro('Alguém acabou de marcar esse horário. Escolha outro.', 409);
+  if (r.status === 'pago') await derruba(env, dia, m, r.id, r.dur);
 }
 
 /* O horário é de quem pagar primeiro. Enquanto ninguém paga, ele continua livre para todos. */
-export const ocupada = async (db, dia, m, menos) => !!await db.prepare("SELECT 1 FROM reservas WHERE dia=? AND m=? AND id<>? AND status IN ('pago','atendido','faltou')").bind(dia, m, menos || '').first();
+export const ocupada = async (db, dia, m, dur, menos) => !!await db.prepare("SELECT 1 FROM reservas WHERE dia=?1 AND m<?2+?3 AND m+dur>?2 AND id<>?4 AND status IN ('pago','atendido','faltou')").bind(dia, m, dur, menos || '').first();
 /* Alguém pagou ou o barbeiro bloqueou: quem ainda não pagou perde a vaga e o Pix é cancelado antes de ser pago. */
-export async function derruba(env, dia, m, menos) {
-  const { results } = await env.DB.prepare("UPDATE reservas SET status='perdeu' WHERE dia=? AND m=? AND id<>? AND status='espera' RETURNING id").bind(dia, m, menos || '').all();
+export async function derruba(env, dia, m, menos, dur = 30) {
+  const { results } = await env.DB.prepare("UPDATE reservas SET status='perdeu' WHERE dia=?1 AND m<?2+?4 AND m+dur>?2 AND id<>?3 AND status='espera' RETURNING id").bind(dia, m, menos || '', dur).all();
   for (const r of results) await cancelaPendentes(env, r.id).catch(() => {});
 }
 
@@ -77,9 +84,9 @@ export async function registra(env, p) {
   if (p.status !== 'approved') return r;
   let ok = false;
   if (p.currency_id === 'BRL' && p.transaction_amount >= r.valor) try {
-    ok = !!(await db.prepare("UPDATE reservas SET status='pago',forma=?,pago_id=?,pago_em=? WHERE id=? AND status IN ('espera','expirou') AND pago_id IS NULL").bind(forma, id, Date.now(), r.id).run()).meta.changes;
+    ok = !!(await db.prepare(`UPDATE reservas SET status='pago',forma=?,pago_id=?,pago_em=? WHERE id=? AND status IN ('espera','expirou') AND pago_id IS NULL AND ${SEM_CHOQUE}`).bind(forma, id, Date.now(), r.id).run()).meta.changes;
   } catch (e) { if (!cheia(e)) throw e; }
-  if (ok) await derruba(env, r.dia, r.m, r.id);
+  if (ok) await derruba(env, r.dia, r.m, r.id, r.dur);
   else { // pagou duas vezes, ou outra pessoa pagou antes: devolve tudo
     const n = await pega(db, r.id);
     if (n.pago_id !== id) { await devolve(env, id, p.transaction_amount); if (['espera', 'expirou', 'perdeu'].includes(n.status) && !n.pago_id) await db.prepare("UPDATE reservas SET status='perdeu',devolvido=? WHERE id=?").bind(p.transaction_amount, n.id).run(); }

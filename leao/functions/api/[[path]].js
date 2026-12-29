@@ -1,24 +1,24 @@
 import { Erro, json, sorteia, sha, igual, hmac, hashSenha, relogio, maisDias, limite } from '../../lib/base.js';
-import { pedido, GRUPOS } from '../../lib/catalogo.js';
+import { pedido, tempo, GRUPOS } from '../../lib/catalogo.js';
 import { conectar, retorno, chama, conta } from '../../lib/mp.js';
-import { RESERVA, DIAS, TC, comTaxa, cfg, guarda, pega, valeHora, naFaixa, ocupada, derruba, mudaHora, devolve, confere, registra, cancelaPendentes, limpa } from '../../lib/reservas.js';
+import { RESERVA, DIAS, partes, SEM_CHOQUE, TC, comTaxa, cfg, guarda, pega, valeHora, naFaixa, ocupada, derruba, mudaHora, devolve, confere, registra, cancelaPendentes, limpa } from '../../lib/reservas.js';
 
 const PROD = 'produto';
 const COOKIE = '__Host-leao', ANO = 400 * 864e5; // entra uma vez só: cada visita ao painel renova o prazo
 const DE_ITEM = 1e6; // na tabela de fotos, ordem a partir daqui é foto de serviço ou produto, não da capa
 const limpo = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const publica = r => ({ id: r.id, dia: r.dia, m: r.m, n: r.nome, t: r.tel, it: JSON.parse(r.itens), v: r.valor, f: r.forma, s: r.status, exp: r.expira, cr: r.criado, pe: r.pago_em, dev: r.devolvido, mp: !!r.pago_id });
+const publica = r => ({ id: r.id, dia: r.dia, m: r.m, n: r.nome, t: r.tel, it: JSON.parse(r.itens), v: r.valor, du: r.dur, f: r.forma, s: r.status, exp: r.expira, cr: r.criado, pe: r.pago_em, dev: r.devolvido, mp: !!r.pago_id });
 
 async function loja(env, quem) {
   const db = env.DB, c = relogio(), ate = maisDias(c.hoje, DIAS - 1);
   const [k, h, o, f, mp] = await Promise.all([cfg(db),
     db.prepare('SELECT dia,m,tipo FROM horarios WHERE dia BETWEEN ? AND ?').bind(c.hoje, ate).all(),
-    db.prepare("SELECT id,dia,m FROM reservas WHERE dia BETWEEN ? AND ? AND status IN ('pago','atendido','faltou')").bind(c.hoje, ate).all(),
+    db.prepare("SELECT id,dia,m,dur FROM reservas WHERE dia BETWEEN ? AND ? AND status IN ('pago','atendido','faltou')").bind(c.hoje, ate).all(),
     db.prepare('SELECT id,arq FROM fotos WHERE ordem<1000000 ORDER BY ordem').all(), conta(env)]);
-  return { ...k, cat: k.cat.map(({ s, f, ...x }) => ({ ...x, src: f ? '/api/foto/' + f : s ? `/img/s/${x.id}.webp` : '' })),
+  return { ...k, cat: k.cat.map(({ s, f, ...x }) => ({ ...x, min: tempo(x, k.cat), src: f ? '/api/foto/' + f : s ? `/img/s/${x.id}.webp` : '' })),
     precos: Object.fromEntries(k.cat.map(x => [x.id, x.p])), off: Object.fromEntries(k.cat.filter(x => x.off).map(x => [x.id, 1])), // telas abertas antes desta versão
     hoje: c.hoje, min: c.min, t: Date.now(), extra: h.results.filter(x => x.tipo === 'e').map(x => [x.dia, x.m]), bloq: h.results.filter(x => x.tipo === 'b').map(x => [x.dia, x.m]),
-    ocup: quem ? undefined : o.results.map(x => [x.dia, x.m]), fotos: f.results.map(x => ({ id: x.id, src: x.arq ? `/img/${x.arq}.webp` : `/api/foto/${x.id}` })),
+    ocup: quem ? undefined : o.results.flatMap(x => partes(x.m, x.dur).map(c => [x.dia, c])), fotos: f.results.map(x => ({ id: x.id, src: x.arq ? `/img/${x.arq}.webp` : `/api/foto/${x.id}` })),
     paga: mp?.estado === 'ok', pk: env.MP_PUBLIC_KEY || mp?.public_key || '' };
 }
 async function painel(env) {
@@ -40,10 +40,10 @@ const publico = {
     if (!p) throw new Erro('Um dos serviços mudou. Escolha de novo.', 409);
     await limpa(x.env);
     if (p.produto) { dia = PROD; m = Date.now() * 100 + Math.floor(Math.random() * 100); } // compra só de produto: não ocupa horário
-    else if (!await valeHora(db, dia, m) || await ocupada(db, dia, m)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
+    else if (!await valeHora(db, dia, m, p.dur) || await ocupada(db, dia, m, p.dur)) throw new Erro('Esse horário não está mais livre. Escolha outro.', 409);
     const velha = await pega(db, id);
     if (velha?.status === 'espera') {
-      if (velha.dia === dia && (p.produto || velha.m === m) && velha.valor === p.valor && velha.itens === JSON.stringify(p.itens) && velha.expira > Date.now() + 6e4) {
+      if (velha.dia === dia && (p.produto || velha.m === m) && velha.valor === p.valor && velha.dur === p.dur && velha.itens === JSON.stringify(p.itens) && velha.expira > Date.now() + 6e4) {
         await db.prepare('UPDATE reservas SET nome=?,tel=? WHERE id=?').bind(nome, tel, velha.id).run(); return publica(await pega(db, velha.id));
       }
       const u = await db.prepare("UPDATE reservas SET status='desistiu' WHERE id=? AND status='espera'").bind(velha.id).run();
@@ -52,7 +52,7 @@ const publico = {
     const ab = await db.prepare("SELECT COUNT(*) n FROM reservas WHERE status='espera' AND tel=?").bind(tel).first(), ai = await db.prepare("SELECT COUNT(*) n FROM reservas WHERE status='espera' AND ip=?").bind(x.ip).first();
     if (ab.n >= 2 || ai.n >= 30) throw new Erro('Você já tem horários esperando pagamento. Pague um deles ou espere 10 minutos.', 429);
     const nid = sorteia(), t = Date.now();
-    await (db.prepare("INSERT INTO reservas (id,dia,m,nome,tel,itens,valor,status,criado,expira,ip) VALUES (?,?,?,?,?,?,?,'espera',?,?,?)").bind(nid, dia, m, nome, tel, JSON.stringify(p.itens), p.valor, t, t + RESERVA, x.ip)).run();
+    await (db.prepare("INSERT INTO reservas (id,dia,m,nome,tel,itens,valor,status,criado,expira,ip,dur) VALUES (?,?,?,?,?,?,?,'espera',?,?,?,?)").bind(nid, dia, m, nome, tel, JSON.stringify(p.itens), p.valor, t, t + RESERVA, x.ip, p.dur)).run();
     return publica(await pega(db, nid));
   },
   async 'POST pix'(x) {
@@ -129,14 +129,14 @@ async function aberta(x) {
   const r = await pega(x.env.DB, x.b.id);
   if (r?.status === 'pago') throw new Erro('Este horário já está pago.', 409, 'pago');
   if (r?.status !== 'espera' || r.expira < Date.now()) throw new Erro('O tempo acabou. Comece de novo.', 410);
-  if (r.dia !== PROD && await ocupada(x.env.DB, r.dia, r.m, r.id)) throw new Erro('Outra pessoa pagou primeiro. Escolha outro horário.', 410, 'perdeu');
+  if (r.dia !== PROD && await ocupada(x.env.DB, r.dia, r.m, r.dur, r.id)) throw new Erro('Outra pessoa pagou primeiro. Escolha outro horário.', 410, 'perdeu');
   return r;
 }
 const base = (x, r, total) => ({ transaction_amount: total, description: 'Barbearia Leão Arte: ' + JSON.parse(r.itens).map(i => i.n).join(' + ').slice(0, 180), external_reference: r.id, notification_url: x.env.BASE + '/api/mp/aviso?source_news=webhooks', payer: { email: `cliente.${r.tel}@agencianitro.com.br`, first_name: r.nome.split(' ')[0] } });
 
 /* ---------- barbeiro ---------- */
 async function dele(x) { const r = await pega(x.env.DB, x.b.id); if (!r) throw new Erro('Horário não encontrado.', 404); return r; }
-const troca = async (x, r, para, de) => { let u; try { u = await x.env.DB.prepare(`UPDATE reservas SET status=? WHERE id=? AND status IN (${de.map(() => '?').join()})`).bind(para, r.id, ...de).run(); } catch { throw new Erro('Outra pessoa já marcou esse horário.', 409); } if (!u.meta.changes) throw new Erro('Esse horário mudou. Olhe a lista de novo.', 409); };
+const troca = async (x, r, para, de) => { let u; try { u = await x.env.DB.prepare(`UPDATE reservas SET status=? WHERE id=? AND status IN (${de.map(() => '?').join()})${para === 'pago' ? ' AND ' + SEM_CHOQUE : ''}`).bind(para, r.id, ...de).run(); } catch { throw new Erro('Outra pessoa já marcou esse horário.', 409); } if (!u.meta.changes) throw new Erro('Esse horário mudou. Olhe a lista de novo.', 409); };
 const horaOk = x => { const { dia, m } = x.b, c = relogio(); if (!/^\d{4}-\d\d-\d\d$/.test(dia || '') || dia < c.hoje || dia > maisDias(c.hoje, DIAS - 1)) throw new Erro('Dia inválido.'); return dia; };
 const acha = (cat, id) => { const s = cat.find(y => y.id === id); if (!s) throw new Erro('Esse item não existe mais.', 404); return s; };
 function jpeg(d) { d = String(d || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(d) || d.length > 9e5) throw new Erro('Essa foto não serviu. Tente outra.'); return d.split(',')[1]; }
@@ -162,7 +162,7 @@ const privado = {
     await troca(x, r, 'faltou', ['pago']); // quem falta não recebe o dinheiro de volta
     return painel(x.env);
   },
-  async 'POST recebi'(x) { const r = await dele(x); await troca(x, r, 'pago', ['espera', 'expirou']); await x.env.DB.prepare("UPDATE reservas SET forma='direto',pago_em=? WHERE id=? AND pago_id IS NULL").bind(Date.now(), r.id).run(); await cancelaPendentes(x.env, r.id); await derruba(x.env, r.dia, r.m, r.id); return painel(x.env); },
+  async 'POST recebi'(x) { const r = await dele(x); if (r.dia !== PROD && await ocupada(x.env.DB, r.dia, r.m, r.dur, r.id)) throw new Erro('Outra pessoa já marcou esse horário.', 409); await troca(x, r, 'pago', ['espera', 'expirou']); await x.env.DB.prepare("UPDATE reservas SET forma='direto',pago_em=? WHERE id=? AND pago_id IS NULL").bind(Date.now(), r.id).run(); await cancelaPendentes(x.env, r.id); await derruba(x.env, r.dia, r.m, r.id, r.dur); return painel(x.env); },
   async 'POST visto'(x) { await x.env.DB.prepare("UPDATE reservas SET visto=1 WHERE status<>'espera' AND visto=0" + (x.b.id ? ' AND id=?' : '')).bind(...(x.b.id ? [String(x.b.id)] : [])).run(); return painel(x.env); },
   async 'POST cancelar'(x) {
     const r = await dele(x);
@@ -176,7 +176,7 @@ const privado = {
   async 'POST vagas'(x) {
     const dia = horaOk(x), db = x.env.DB, k = await cfg(db), li = l => [...new Set(Array.isArray(l) ? l : [])].filter(minuto).slice(0, 48);
     await limpa(x.env);
-    const { results } = await db.prepare("SELECT m FROM reservas WHERE dia=? AND status IN ('pago','atendido','faltou')").bind(dia).all(), oc = new Set(results.map(r => r.m));
+    const { results } = await db.prepare("SELECT m,dur FROM reservas WHERE dia=? AND status IN ('pago','atendido','faltou')").bind(dia).all(), oc = new Set(results.flatMap(r => partes(r.m, r.dur)));
     const ab = li(x.b.abre), pedidos = li(x.b.fecha), fe = pedidos.filter(m => !oc.has(m) && !ab.includes(m));
     if (!ab.length && !pedidos.length) throw new Erro('Nada mudou.');
     const q = [...ab.flatMap(m => [db.prepare("DELETE FROM horarios WHERE dia=? AND m=? AND tipo='b'").bind(dia, m), ...(naFaixa(k, dia, m) ? [] : [db.prepare("INSERT OR IGNORE INTO horarios VALUES (?,?,'e')").bind(dia, m)])]),
@@ -204,8 +204,8 @@ const privado = {
     const ab = Array.isArray(x.b.abertas) ? todas.filter(m => x.b.abertas.includes(m)) : seg, normal = ab.length === seg.length && ab.every(m => seg.includes(m));
     const poe = (l, t) => db.prepare("INSERT OR IGNORE INTO horarios (dia,m,tipo) SELECT ?1,value,?3 FROM json_each(?2)").bind(dia, JSON.stringify(l), t);
     await db.batch([db.prepare('DELETE FROM horarios WHERE dia=?').bind(dia), ...(normal ? [] : [poe(ab.filter(m => !seg.includes(m)), 'e'), poe(todas.filter(m => !ab.includes(m)), 'b')])]);
-    const { results } = await db.prepare("SELECT DISTINCT m FROM reservas WHERE dia=? AND status='espera'").bind(dia).all();
-    for (const r of results) if (!ab.includes(r.m)) await derruba(x.env, dia, r.m);
+    const { results } = await db.prepare("SELECT DISTINCT m,dur FROM reservas WHERE dia=? AND status='espera'").bind(dia).all();
+    for (const c of new Set(results.flatMap(r => partes(r.m, r.dur)))) if (!ab.includes(c)) await derruba(x.env, dia, c);
     return painel(x.env);
   },
   async 'POST horas'(x) {
@@ -239,6 +239,9 @@ const privado = {
       s.k = pt.map(y => y.id);
     }
     s.n = n; s.p = p;
+    if (s.g !== 'p' && x.b.t !== undefined) { // minutos; vazio volta ao tempo automático
+      if (!x.b.t) delete s.t; else if (Number.isInteger(x.b.t) && x.b.t >= 5 && x.b.t <= 480) s.t = x.b.t; else throw new Erro('Escolha quanto tempo leva.');
+    }
     let velha;
     if (x.b.foto) {
       const id = sorteia(); await db.prepare('INSERT INTO fotos (id,ordem,dado) VALUES (?,?,?)').bind(id, DE_ITEM, jpeg(x.b.foto)).run();
