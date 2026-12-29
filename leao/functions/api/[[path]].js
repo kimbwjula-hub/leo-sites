@@ -1,7 +1,7 @@
 import { Erro, json, sorteia, sha, igual, hmac, hashSenha, relogio, maisDias, limite } from '../../lib/base.js';
 import { pedido, GRUPOS } from '../../lib/catalogo.js';
 import { conectar, retorno, chama, conta } from '../../lib/mp.js';
-import { RESERVA, DIAS, cfg, guarda, pega, valeHora, naFaixa, ocupada, derruba, mudaHora, devolve, confere, registra, cancelaPendentes, limpa } from '../../lib/reservas.js';
+import { RESERVA, DIAS, TC, comTaxa, cfg, guarda, pega, valeHora, naFaixa, ocupada, derruba, mudaHora, devolve, confere, registra, cancelaPendentes, limpa } from '../../lib/reservas.js';
 
 const PROD = 'produto';
 const COOKIE = '__Host-leao', ANO = 400 * 864e5; // entra uma vez só: cada visita ao painel renova o prazo
@@ -57,21 +57,22 @@ const publico = {
   },
   async 'POST pix'(x) {
     const r = await aberta(x), db = x.env.DB, ja = await db.prepare("SELECT * FROM pagamentos WHERE reserva=? AND forma='Pix' AND status='pending' AND qr IS NOT NULL").bind(r.id).first();
-    if (ja) return { qr: ja.qr, img: ja.qr64, exp: r.expira };
-    await aceita(db, 'pix');
+    if (ja) return { qr: ja.qr, img: ja.qr64, exp: r.expira, v: ja.valor };
+    const total = comTaxa(await aceita(db, 'pix'), r.valor, 'pix');
     // O Mercado Pago só aceita Pix com 30 minutos ou mais; o sistema cancela o Pix aos 6 minutos.
-    const p = await chama(x.env, 'POST', '/v1/payments', { ...base(x, r), payment_method_id: 'pix', date_of_expiration: new Date(Date.now() + 31 * 6e4 - 108e5).toISOString().replace('Z', '-03:00') }, 'pix-' + r.id);
+    const p = await chama(x.env, 'POST', '/v1/payments', { ...base(x, r, total), payment_method_id: 'pix', date_of_expiration: new Date(Date.now() + 31 * 6e4 - 108e5).toISOString().replace('Z', '-03:00') }, 'pix-' + r.id);
     await registra(x.env, p);
     const t = p.point_of_interaction?.transaction_data;
     if (!t?.qr_code) throw new Erro('O Pix não foi gerado. Tente de novo ou use o cartão.', 502);
-    return { qr: t.qr_code, img: t.qr_code_base64, exp: r.expira };
+    return { qr: t.qr_code, img: t.qr_code_base64, exp: r.expira, v: total };
   },
   async 'POST cartao'(x) {
     const r = await aberta(x), d = x.b;
-    await aceita(x.env.DB, 'cartao');
+    const total = comTaxa(await aceita(x.env.DB, 'cartao'), r.valor, 'cartao');
+    if ((d.total ?? r.valor) !== total) throw new Erro('O valor mudou. Confira e pague de novo.', 409, 'forma'); // nunca cobra diferente do que apareceu
     await limite(x.env.DB, 'car-' + x.ip, 12, 3600);
     if (!/^[\w-]{16,64}$/.test(d.token || '') || !/^[a-z_]{2,30}$/.test(d.payment_method_id || '')) throw new Erro('Confira os dados do cartão.');
-    const doc = String(d.payer?.identification?.number || '').replace(/\D/g, ''), b = base(x, r);
+    const doc = String(d.payer?.identification?.number || '').replace(/\D/g, ''), b = base(x, r, total);
     if (doc) b.payer.identification = { type: doc.length > 11 ? 'CNPJ' : 'CPF', number: doc };
     const p = await chama(x.env, 'POST', '/v1/payments', { ...b, token: d.token, payment_method_id: d.payment_method_id, ...(d.issuer_id ? { issuer_id: Number(d.issuer_id) } : {}), installments: 1, binary_mode: true, statement_descriptor: 'LEAO ARTE' }, 'car-' + (await sha(r.id + d.token)).slice(0, 40));
     const n = await registra(x.env, p);
@@ -131,7 +132,7 @@ async function aberta(x) {
   if (r.dia !== PROD && await ocupada(x.env.DB, r.dia, r.m, r.id)) throw new Erro('Outra pessoa pagou primeiro. Escolha outro horário.', 410, 'perdeu');
   return r;
 }
-const base = (x, r) => ({ transaction_amount: r.valor, description: 'Barbearia Leão Arte: ' + JSON.parse(r.itens).map(i => i.n).join(' + ').slice(0, 180), external_reference: r.id, notification_url: x.env.BASE + '/api/mp/aviso?source_news=webhooks', payer: { email: `cliente.${r.tel}@agencianitro.com.br`, first_name: r.nome.split(' ')[0] } });
+const base = (x, r, total) => ({ transaction_amount: total, description: 'Barbearia Leão Arte: ' + JSON.parse(r.itens).map(i => i.n).join(' + ').slice(0, 180), external_reference: r.id, notification_url: x.env.BASE + '/api/mp/aviso?source_news=webhooks', payer: { email: `cliente.${r.tel}@agencianitro.com.br`, first_name: r.nome.split(' ')[0] } });
 
 /* ---------- barbeiro ---------- */
 async function dele(x) { const r = await pega(x.env.DB, x.b.id); if (!r) throw new Erro('Horário não encontrado.', 404); return r; }
@@ -139,7 +140,7 @@ const troca = async (x, r, para, de) => { let u; try { u = await x.env.DB.prepar
 const horaOk = x => { const { dia, m } = x.b, c = relogio(); if (!/^\d{4}-\d\d-\d\d$/.test(dia || '') || dia < c.hoje || dia > maisDias(c.hoje, DIAS - 1)) throw new Erro('Dia inválido.'); return dia; };
 const acha = (cat, id) => { const s = cat.find(y => y.id === id); if (!s) throw new Erro('Esse item não existe mais.', 404); return s; };
 function jpeg(d) { d = String(d || ''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(d) || d.length > 9e5) throw new Erro('Essa foto não serviu. Tente outra.'); return d.split(',')[1]; }
-const aceita = async (db, f) => { if (!(await cfg(db)).formas[f]) throw new Erro(f === 'pix' ? 'A barbearia não está aceitando Pix agora. Pague com cartão.' : 'A barbearia não está aceitando cartão agora. Pague com Pix.', 409, 'forma'); };
+const aceita = async (db, f) => { const k = (await cfg(db)).formas; if (!k[f]) throw new Erro(f === 'pix' ? 'A barbearia não está aceitando Pix agora. Pague com cartão.' : 'A barbearia não está aceitando cartão agora. Pague com Pix.', 409, 'forma'); return k; };
 const faixaOk = h => Array.isArray(h) && h.length <= 2 && h.every((f, i) => Array.isArray(f) && f.length === 2 && f.every(minuto) && f[0] < f[1] && (!i || f[0] > h[i - 1][1]));
 const minuto = m => Number.isInteger(m) && m >= 0 && m < 1440 && m % 30 === 0;
 const privado = {
@@ -166,7 +167,7 @@ const privado = {
   async 'POST cancelar'(x) {
     const r = await dele(x);
     if (!['pago', 'espera'].includes(r.status)) throw new Erro('Esse horário mudou. Olhe a lista de novo.', 409);
-    if (r.pago_id) await devolve(x.env, r.pago_id, r.valor).catch(() => { throw new Erro('A devolução não passou no Mercado Pago. O horário continua marcado.', 502); });
+    if (r.pago_id) await devolve(x.env, r.pago_id, Infinity).catch(() => { throw new Erro('A devolução não passou no Mercado Pago. O horário continua marcado.', 502); });
     await troca(x, r, 'cancelado', ['pago', 'espera']); await cancelaPendentes(x.env, r.id);
     return painel(x.env);
   },
@@ -186,7 +187,7 @@ const privado = {
   },
   // Liga ou desliga Pix e cartão na hora da compra. Um dos dois fica sempre ligado.
   async 'POST formas'(x) {
-    const f = { pix: x.b.pix ? 1 : 0, cartao: x.b.cartao ? 1 : 0 };
+    const a = (await cfg(x.env.DB)).formas, f = { pix: x.b.pix ? 1 : 0, cartao: x.b.cartao ? 1 : 0, taxa: (x.b.taxa ?? a.taxa) ? 1 : 0, tc: TC.includes(x.b.tc) ? x.b.tc : a.tc };
     if (!f.pix && !f.cartao) throw new Erro('Deixe pelo menos uma forma de pagamento ligada.');
     await guarda(x.env.DB, 'formas', f); return painel(x.env);
   },

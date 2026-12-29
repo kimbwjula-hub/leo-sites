@@ -6,11 +6,15 @@ import { feriado } from '../site/feriados.js';
 export const RESERVA = 5 * 6e4, FOLGA = 6e4, DIAS = 62, DIAS_CLIENTE = 62;
 const cheia = e => /UNIQUE|constraint/i.test(String(e?.message || e));
 export const centavos = v => Math.round(v * 100) / 100;
+/* Taxas do Mercado Pago para venda no site, em %. Cartão: na hora, em 14 dias, em 30 dias. */
+export const TP = 0.99, TC = [4.98, 4.48, 3.99];
+/* Com a taxa por conta do cliente, o total sobe o bastante para sobrar o preço cheio depois do desconto do Mercado Pago. */
+export const comTaxa = (f, valor, forma) => f.taxa ? centavos(valor / (1 - (forma === 'pix' ? f.tp : f.tc) / 100)) : valor;
 
 export async function cfg(db) {
   const { results } = await db.prepare('SELECT k,v FROM config WHERE loja=$L').all(), o = {};
   for (const r of results) o[r.k] = JSON.parse(r.v);
-  return { H: o.H || [[], [], [], [], [], [], []], cat: o.cat || [], sec: o.sec || GRUPOS, feito: !!o.feito, formas: { pix: 1, cartao: 1, ...o.formas }, AG: o.AG || [0, 0, 0, 0, 0, 0, 0], FE: o.FE || { on: false, h: [[540, 720]] } };
+  return { H: o.H || [[], [], [], [], [], [], []], cat: o.cat || [], sec: o.sec || GRUPOS, feito: !!o.feito, formas: { pix: 1, cartao: 1, taxa: 1, tc: TC[0], ...o.formas, tp: TP }, AG: o.AG || [0, 0, 0, 0, 0, 0, 0], FE: o.FE || { on: false, h: [[540, 720]] } };
 }
 export const guarda = (db, k, v) => db.prepare('INSERT INTO config (loja,k,v) VALUES ($L,?1,?2) ON CONFLICT(loja,k) DO UPDATE SET v=?2').bind(k, JSON.stringify(v)).run();
 export const pega = (db, id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? db.prepare('SELECT * FROM reservas WHERE loja=$L AND id=?').bind(id).first() : null;
@@ -52,7 +56,7 @@ export async function devolve(env, pid, valor) {
   const total = centavos(p.devolvido + valor);
   await env.DB.batch([
     env.DB.prepare('UPDATE pagamentos SET devolvido=MAX(devolvido,?) WHERE loja=$L AND id=?').bind(total, p.id),
-    env.DB.prepare('UPDATE reservas SET devolvido=MAX(devolvido,?) WHERE loja=$L AND pago_id=?').bind(total, p.id)]);
+    env.DB.prepare('UPDATE reservas SET devolvido=MAX(devolvido,MIN(valor,?)) WHERE loja=$L AND pago_id=?').bind(total, p.id)]);
   return total;
 }
 
@@ -69,7 +73,7 @@ export async function registra(env, p) {
   const dev = centavos(p.transaction_amount_refunded || 0), tx = p.point_of_interaction?.transaction_data;
   await db.prepare('INSERT INTO pagamentos (loja,id,reserva,forma,status,valor,devolvido,qr,qr64,criado) VALUES ($L,?1,?2,?3,?4,?5,?6,?7,?8,?9) ON CONFLICT(id) DO UPDATE SET status=?4,devolvido=MAX(devolvido,?6) WHERE pagamentos.loja=$L')
     .bind(id, r.id, forma, p.status, p.transaction_amount, dev, tx?.qr_code || null, tx?.qr_code_base64 || null, Date.now()).run();
-  if (r.pago_id === id) { if (dev > r.devolvido || p.status === 'charged_back') await db.prepare('UPDATE reservas SET devolvido=? WHERE loja=$L AND id=?').bind(p.status === 'charged_back' ? r.valor : dev, r.id).run(); return pega(db, r.id); }
+  if (r.pago_id === id) { if (Math.min(dev, r.valor) > r.devolvido || p.status === 'charged_back') await db.prepare('UPDATE reservas SET devolvido=? WHERE loja=$L AND id=?').bind(p.status === 'charged_back' ? r.valor : Math.min(dev, r.valor), r.id).run(); return pega(db, r.id); }
   if (p.status !== 'approved') return r;
   let ok = false;
   if (p.currency_id === 'BRL' && p.transaction_amount >= r.valor) try {
