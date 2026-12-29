@@ -227,3 +227,6 @@ img.q{width:min(230px,72%);aspect-ratio:1}.bb .av1{padding:12px 14px}
 #cf[hidden]{display:none}
 .cg.vs .es1{background:#ececee!important;color:#17181a!important;font-weight:700}.cg.vs .es1::after{content:'';position:absolute;left:50%;bottom:6px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
 .cg.vs [aria-pressed=true]{background:#17181a!important;color:#fff!important;font-weight:700}
+
+/* bloquear horários */
+.bqs{display:flex;gap:8px;overflow-x:auto;margin:20px -24px 0;padding:0 24px 4px;scrollbar-width:none}.bqs::-webkit-scrollbar{display:none}.bqs button{flex:0 0 62px;min-height:84px;border-radius:14px;border:1px solid #dcdde0;text-align:center}.bqs b{display:block;font-size:21px;line-height:1.25}.bqs small{display:block;font-size:13px;color:#63666c}.bqs [aria-pressed=true]{background:#17181a;border-color:#17181a;color:#fff}.bqs [aria-pressed=true] small{color:#d5d7db}
