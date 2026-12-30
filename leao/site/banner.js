@@ -36,7 +36,7 @@ export async function banner({ palavra, chamada, data, horas, site, zap, story, 
   horas.forEach((t, i) => { const X = LADO + (i % col) * (w + g), Y = yg + (i / col | 0) * (h + g); x.fillStyle = '#fff'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, 12) : x.rect(X, Y, w, h); x.fill(); x.fillStyle = '#000'; fonte(860, th, 'condensed'); x.fillText(t, X + w / 2, Y + h / 2 + x.measureText('0').actualBoundingBoxAscent / 2); });
   x.textAlign = 'left';
   // rodapé
-  x.fillStyle = OU; x.fillRect(0, yp, W, pe); x.fillStyle = '#000'; const y0 = yp + (story ? 116 : 88); fonte(850, cabe('Não deixe pra outra hora.', 850, story ? 82 : 72, larg, 'semi-condensed'), 'semi-condensed'); x.fillText('Não deixe pra outra hora.', LADO, y0);
+  x.fillStyle = OU; x.fillRect(0, yp, W, pe); x.fillStyle = '#000'; const y0 = yp + (story ? 116 : 88); fonte(850, cabe('Não deixe pra última hora.', 850, story ? 82 : 72, larg, 'semi-condensed'), 'semi-condensed'); x.fillText('Não deixe pra última hora.', LADO, y0);
   fonte(640, story ? 40 : 36); x.fillText(site, LADO, y0 + 62); x.textAlign = 'right'; x.fillText(zap, W - LADO, y0 + 62); x.textAlign = 'left';
   return c;
 }
