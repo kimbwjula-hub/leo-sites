@@ -25,7 +25,7 @@ const T=[[540,720],[840,1140]],H0=[[],[T[1]],T,T,T,T,T],DN=['Domingo','Segunda',
 /* servidor */
 async function api(rota,b){let r;try{r=await fetch('/api/'+rota,b===undefined?{cache:'no-store'}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})}catch{throw Object.assign(new Error('Sem internet. Confira e tente de novo.'),{st:0})}
  const j=await r.json().catch(()=>({erro:'Algo deu errado. Tente de novo.'}));if(!r.ok){if(j.sair&&MODO=='b'&&iniciou)location.reload();throw Object.assign(new Error(j.erro||'Algo deu errado. Tente de novo.'),{st:r.status,cod:j.cod})}return j}
-const GN={a:'Avulsos',c:'Combos',f:'Pai e filhos',p:'Produtos'};let H=[[],[],[],[],[],[],[]],AG=[0,0,0,0,0,0,0],FO={pix:1,cartao:1},FE={on:false,h:[]},iniciou=false,INI;
+const GN={a:'Avulsos',c:'Combos',f:'Pai e filhos',p:'Produtos'};let H=[[],[],[],[],[],[],[]],AG=[0,0,0,0,0,0,0],FO={pix:1,cartao:1},FE={on:false,h:[]},iniciou=false,INI,SEG=0;
 /* link de criar senha vale mesmo para quem já está dentro */
 if(MODO=='b'&&new URLSearchParams(location.search).get('convite'))await entrar();
 for(;;)try{INI=await api(MODO=='b'?'painel':'loja');break}catch(e){if(e.st==401){await entrar();continue}await foraDoAr(e)}
@@ -38,7 +38,7 @@ const abre=o=>o.fe?(FE.on?FE.h:[]):H[o.d.getDay()],base=o=>(o.fe||AG[o.d.getDay(
 const todos=o=>[...new Set([...base(o),...(ext[o.i]||[])])].sort((a,b)=>a-b).map(m=>({m,t:m<720?0:m<1080?1:2}));
 /* tempo: cada atendimento ocupa a agenda do começo ao fim */
 const dTx=n=>n<60?n+' min':(n/60|0)+'h'+(n%60?String(n%60).padStart(2,'0'):''),durC=()=>itens().reduce((a,x)=>a+(x.min||0),0)||30,meia=(m,d)=>{const l=[];for(let c=m;c<m+d;c+=30)l.push(c);return l},toca0=(r,i,m)=>r.i==i&&r.m<m+30&&r.m+(r.du||30)>m;
-const oc=(i,m,id)=>B.find(r=>toca0(r,i,m)&&r.id!=id&&OC.includes(r.s))||(MODO=='c'&&livre0[i+'-'+m]&&!B.some(r=>toca0(r,i,m)&&r.id==id&&OC.includes(r.s))?{s:'pago'}:undefined),passou=(o,m)=>!o.i&&m<=agora()+10;
+const oc=(i,m,id)=>B.find(r=>toca0(r,i,m)&&r.id!=id&&OC.includes(r.s))||(MODO=='c'&&livre0[i+'-'+m]&&!B.some(r=>toca0(r,i,m)&&r.id==id&&OC.includes(r.s))?{s:'pago'}:undefined),passa=(o,m)=>!o.i&&(SEG?m<agora()+SEG:m<=agora()+10),passou=(o,m)=>MODO=='c'?passa(o,m):!o.i&&m<=agora()+10;
 const lv=(o,t,id=ped.id,d=durC())=>{const l=todos(o),ok=new Set(l.map(x=>x.m).filter(m=>!blk[o.i+'-'+m]&&!oc(o.i,m,id)));return l.filter(x=>(t==null||x.t==t)&&!passou(o,x.m)&&meia(x.m,d).every(c=>ok.has(c)))},dias=()=>D.filter(o=>lv(o).length);
 const quando=o=>o.i==0?'Hoje':o.i==1?'Amanhã':DN[o.d.getDay()],por=o=>`${quando(o)}, ${o.d.getDate()} de ${mes(o.d)}`;
 const hx=m=>(m/60|0)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
@@ -54,7 +54,7 @@ let carregou=false;function salva(){if(MODO=='b')return;guard.eu=eu;const vi=B.f
 const idx=dia=>D.findIndex(o=>o.iso==dia),telB=t=>t.length==11?`(${t.slice(0,2)}) ${t.slice(2,7)}-${t.slice(7)}`:t;
 let desv=INI.t-Date.now();const rec=r=>({...r,prod:r.dia=='produto',exp:r.exp-desv,i:idx(r.dia),t:telB(r.t)});
 function recebe(j){if(j.hoje!=D[0].iso){if(fl.hidden)location.reload();return}
- H=j.H;AG=j.AG;FO=j.formas;FE=j.FE;A=j.cat;S=A.filter(s=>s.g=='a');C=A.filter(s=>s.g=='c');SEC=j.sec.map(g=>[g,GN[g]]);fotos=j.fotos;paga=j.paga;pk=j.pk;blk={};ext={};livre0={};
+ H=j.H;AG=j.AG;SEG=j.seg||0;FO=j.formas;FE=j.FE;A=j.cat;S=A.filter(s=>s.g=='a');C=A.filter(s=>s.g=='c');SEC=j.sec.map(g=>[g,GN[g]]);fotos=j.fotos;paga=j.paga;pk=j.pk;blk={};ext={};livre0={};
  j.bloq.forEach(([d,m])=>blk[idx(d)+'-'+m]=1);j.extra.forEach(([d,m])=>(ext[idx(d)]??=[]).push(m));(j.ocup||[]).forEach(([d,m])=>livre0[idx(d)+'-'+m]=1);
  if(j.B){MSG=j.msg||'';B=j.B.map(rec);mp=j.mp;mpPronto=j.mpPronto}car=car.filter(i=>by(i)&&!by(i).off)}
 function poe(r){r=rec(r);r.eu=1;const k=B.findIndex(x=>x.id==r.id);if(k<0)B.push(r);else B[k]=r;salva();return r}
@@ -126,7 +126,7 @@ $('#app').addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;cons
  else if(b=q('[data-hz]')){cm=0;sel.clear();({v:marcados,e:especial,x:fixo})[b.dataset.hz]()}
  else if(b=q('[data-do]'))faz[b.dataset.do](g(b.dataset.id),b);
  else if(b=q('[data-cl]'))ficha(g(b.dataset.cl));
- else if(b=q('[data-mx]'))({msg:mensagemB,blq:()=>{bq.clear();bqd=0;bloqueia()},pre:itensB,fot:fotosB,app:baixarB,mpg:mpago,fpg:formasB,sai:sair})[b.dataset.mx]();
+ else if(b=q('[data-mx]'))({ban:()=>{bnd=-1;bannerB()},seg:antecB,msg:mensagemB,blq:()=>{bq.clear();bqd=0;bloqueia()},pre:itensB,fot:fotosB,app:baixarB,mpg:mpago,fpg:formasB,sai:sair})[b.dataset.mx]();
  else if(b=q('[data-tf]')){b.disabled=true;envia('tirar-foto',{id:b.dataset.tf}).then(fotosB,()=>b.disabled=false)}
  else if(b=q('[data-of]')){const s=by(b.dataset.of),on=!!s.off;s.off=on?0:1;b.setAttribute('aria-checked',on);b.closest('.it').classList.toggle('of',!on);envia('servico',{id:s.id,on}).then(()=>diz(on?'Aparece no site.':'Não aparece mais no site.'),()=>{if($('.it'))itensB()})}
  else if(b=q('[data-it]'))itemB(by(b.dataset.it));
@@ -175,7 +175,7 @@ b_cli(){const rt=bd?[]:B.filter(r=>r.prod&&r.s=='pago'),l=doDia(bd),es=l.filter(
  +(rt.length?`<h2>Produtos para entregar</h2><div>${rt.map(r=>`<button class="lc pd" data-cl="${r.id}"><b>${esc(r.n)}</b><small>${sv(r)}</small></button>`).join('')}</div>`:'')
  +(dep.length?`${bd?'<div style="height:22px"></div>':'<h2>Depois</h2>'}<div>${dep.map(linha).join('')}</div>`:bd?`<p class="nc">Ninguém marcou neste dia.</p>`:'')+(ja.length?`<details class="ja"${window.jaAb?' open':''} ontoggle="window.jaAb=this.open"><summary>Já passaram (${ja.length})${I('dir')}</summary><div>${ja.map(linha).join('')}</div></details>`:'')},
 b_hora(){const n=B.filter(r=>r.i>=0&&r.s=='pago').length;return `<h1 class="pt">Horários</h1><div class="mh"><button data-hz="x"><b>Horário da semana</b><small>Os dias e as horas que você atende</small>${I('dir')}</button><button data-hz="e"><b>Dias especiais</b><small>Folga ou horário diferente</small>${I('dir')}</button></div><button class="lk1 ou" data-hz="v">Ver clientes marcados${n?` (${n})`:''}</button>`},
-b_aju(){return `<h1 class="pt">Ajustes</h1><div class="gp">${[...(naTela()?[]:[['app','baixar','Baixar o aplicativo']]),['blq','trava','Bloquear horários'],['pre','tes','Serviços e produtos'],['fot','foto','Fotos da capa'],['msg','zap','Mensagem do WhatsApp'],['mpg','din','Mercado Pago'],['fpg','car','Pix e cartão'],['sai','tro','Sair']].map(m=>`<button class="li" data-mx="${m[0]}"><span class="ic1">${I(m[1])}</span><span class="n"><b>${m[2]}</b>${m[0]=='fpg'?`<small>${FO.pix&&FO.cartao?'Os dois ligados':FO.pix?'Só Pix':'Só cartão'}</small>`:''}${m[0]=='mpg'?`<small${paga?'':' class="ve1"'}>${paga?'Conectado':'Não conectado'}</small>`:''}</span>${I('dir')}</button>`).join('')}</div>`}});
+b_aju(){return `<h1 class="pt">Ajustes</h1><div class="gp">${[...(naTela()?[]:[['app','baixar','Baixar o aplicativo']]),['ban','foto','Gerar banner com horários vagos'],['blq','trava','Bloquear horários'],['seg','rel','Antecedência mínima'],['pre','tes','Serviços e produtos'],['fot','foto','Fotos da capa'],['msg','zap','Mensagem do WhatsApp'],['mpg','din','Mercado Pago'],['fpg','car','Pix e cartão'],['sai','tro','Sair']].map(m=>`<button class="li" data-mx="${m[0]}"><span class="ic1">${I(m[1])}</span><span class="n"><b>${m[2]}</b>${m[0]=='seg'?`<small>${SEG?SEG+' minutos':'Desligada'}</small>`:''}${m[0]=='fpg'?`<small>${FO.pix&&FO.cartao?'Os dois ligados':FO.pix?'Só Pix':'Só cartão'}</small>`:''}${m[0]=='mpg'?`<small${paga?'':' class="ve1"'}>${paga?'Conectado':'Não conectado'}</small>`:''}</span>${I('dir')}</button>`).join('')}</div>`}});
 const MB=[['b_cli','Clientes','s_fam'],['b_hora','Horários','rel'],['b_din','Dinheiro','din'],['b_aju','Ajustes','aju']];
 /* dinheiro: um período por vez; tocar no dia mostra só os pagamentos dele */
 let dp='h',dm=0,ds=null;const dc={},maisD=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10),dUTC=d=>new Date(d+'T12:00:00'),dLon=d=>`${DN[dUTC(d).getDay()]}, ${+d.slice(8)} de ${mes(dUTC(d))}`;
@@ -268,6 +268,24 @@ function formasB(){f('b',volta,`<h1>Pix e cartão</h1><p class="sb">Ligado, apar
  $('#tx0').onclick=e=>{e.currentTarget.disabled=true;const v=FO.taxa?0:1;envia('formas',{...FO,taxa:v}).then(()=>{formasB();diz(v?'O cliente paga a taxa.':'Você paga a taxa.')},()=>{if($('#tx0'))formasB()})};
  if($('#tx1'))$('#tx1').onclick=()=>folha('Quando o cartão cai na sua conta?','Marque igual está no seu Mercado Pago.',Object.keys(TCN).sort((a,b)=>b-a).map(k=>[`${TCN[k]}, ${pc(+k)}`,()=>envia('formas',{...FO,tc:+k}).then(()=>{formasB();diz('Salvo.')},()=>{}),+k==FO.tc?'':' s']));
  $$('#fl [data-fp]').forEach(b=>b.onclick=()=>{const k=b.dataset.fp,n={...FO,[k]:FO[k]?0:1},nm=k=='pix'?'Pix':'Cartão';if(!n.pix&&!n.cartao)return diz(`Ligue o ${k=='pix'?'cartão':'Pix'} antes. Um dos dois precisa ficar ligado.`);b.disabled=true;b.setAttribute('aria-checked',!!n[k]);envia('formas',n).then(()=>{formasB();diz(`${nm} ${n[k]?'ligado':'desligado'}.`)},()=>{if($('[data-fp]'))formasB()})})}
+/* antecedência mínima: até quanto tempo antes o cliente consegue marcar */
+function antecB(){f('b',volta,`<h1>Antecedência mínima</h1><p class="sb">Quanto tempo antes o cliente precisa marcar.</p><div class="op sgO">${[[35,'35 minutos'],[40,'40 minutos'],[45,'45 minutos'],[0,'Desligada']].map(x=>`<button data-sg="${x[0]}" aria-pressed="${SEG==x[0]}"><b>${x[1]}</b>${SEG==x[0]?I('ok'):''}</button>`).join('')}</div><p class="sgE">${SEG?`Um horário das <b>10:00</b> só pode ser marcado até as <b>${hm(600-SEG)}</b>. Depois disso, ele some para o cliente.`:'O horário some para o cliente 10 minutos antes.'}</p>`);
+ $$('#fl [data-sg]').forEach(b=>b.onclick=()=>{const v=+b.dataset.sg;$$('#fl [data-sg]').forEach(c=>c.disabled=true);envia('antecedencia',{seg:v}).then(()=>{antecB();diz(v?`Pronto, ${v} minutos.`:'Antecedência desligada.')},antecB)})}
+/* banner com os horários vagos, do jeito que o cliente vê agora */
+let bnd=-1,bst=false,bnv=0;
+const vagos=o=>lv(o,null,null,30).map(x=>x.m).filter(m=>!passa(o,m)),arqB=o=>`leao-arte-${o.iso}${bst?'-story':''}.png`;
+async function bannerB(){const v=++bnv;let ds=D.slice(0,31).filter(o=>vagos(o).length);if(bnd<0)bnd=ds[0]?.i??0;const sem=!ds.length;
+ f('b',volta,`<h1>Gerar banner com horários vagos</h1>${sem?'<p class="nc">Nenhum horário vago nos próximos dias.</p>':`<div class="bqs" id="bqs">${ds.map(d=>`<button data-bn="${d.i}" aria-pressed="${d.i==bnd}" aria-label="${dtx(d)}"><small>${d.i?DC[d.d.getDay()]:'Hoje'}</small><b>${d.d.getDate()}</b><small>${mes(d.d,'short')}</small></button>`).join('')}</div><div class="bnF" role="group" aria-label="Formato"><button data-bf="0" aria-pressed="${!bst}">Post</button><button data-bf="1" aria-pressed="${bst}">Story</button></div><div class="bnP${bst?' st':''}" id="bnp"><div class="gi"></div></div><p class="er" id="er" role="alert"></p>`}`+(sem?'':`<div class="pe bnB"><button class="bt" id="ok" disabled>Baixar banner</button>${navigator.canShare?'<button class="bt s" id="bnc" disabled>Compartilhar</button>':''}</div>`));
+ if(sem)return;const meu=()=>v==bnv&&$('#bnp');$('#bqs').scrollLeft=Math.max(0,($('#bqs [aria-pressed=true]')?.offsetLeft||0)-24);
+ $$('#fl [data-bn]').forEach(b=>b.onclick=()=>{bnd=+b.dataset.bn;bannerB()});$$('#fl [data-bf]').forEach(b=>b.onclick=()=>{bst=b.dataset.bf=='1';bannerB()});
+ let arq,ult='';const o=D[bnd],faz=async()=>{const h=vagos(o);if(!h.length)return null;if(h.join()==ult)return arq;const {banner}=await import('/banner.js'),c=await banner({palavra:(o.i==0?'Hoje':o.i==1?'Amanhã':DN[o.d.getDay()]).toUpperCase(),chamada:['Horários ainda','disponíveis para'],data:`${o.i<2?DN[o.d.getDay()]+', ':''}${o.d.getDate()} de ${mes(o.d)}`,horas:h.map(hm),site:location.host,zap:'(81) 98144-0303',story:bst,logo:LION}),b=await new Promise(k=>c.toBlob(k,'image/png'));if(!b)throw new Error('O celular não conseguiu montar a imagem. Tente de novo.');
+  arq=new File([b],arqB(o),{type:'image/png'});ult=h.join();if(meu()){const i=new Image();i.alt=`Banner com ${h.length} horários de ${dtx(o).toLowerCase()}`;i.src=URL.createObjectURL(b);await i.decode().catch(()=>{});$('#bnp').replaceChildren(i)}return arq};
+ const some=()=>{if(meu()){diz('Os horários desse dia acabaram.');bnd=-1;bannerB()}},trava=t=>$$('.bnB button').forEach(b=>b.disabled=t);
+ try{await atualiza();if(!meu())return;if(!await faz())return some();if(meu())trava(false)}catch(e){if(meu())$('#er').textContent=e.message;return}
+ /* confere de novo na hora: se alguém marcou enquanto isso, o banner sai corrigido */
+ const pega=async()=>{trava(true);try{await atualiza();const a=await faz();if(!a)some();return a}catch(e){if(meu())$('#er').textContent=e.message}finally{if(meu())trava(false)}};
+ $('#ok').onclick=async()=>{const a=await pega();if(!a)return;const l=document.createElement('a');l.href=URL.createObjectURL(a);l.download=a.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4);diz('Banner baixado.')};
+ if($('#bnc'))$('#bnc').onclick=async()=>{const a=await pega();if(!a)return;if(!navigator.canShare({files:[a]}))return diz('Este celular não deixa compartilhar daqui. Use Baixar.');try{await navigator.share({files:[a]})}catch(e){if(e.name!='AbortError')diz('Toque em Compartilhar de novo.')}}}
 /* mensagem que abre pronta no WhatsApp: os campos entre colchetes viram os dados do cliente */
 let MSG='';const MSG0='Oi, [nome]! Aqui é da [barbearia], sobre seu horário das [hora].',CPS=[['nome','Nome do cliente'],['dia','Dia'],['hora','Hora'],['serviço','Serviço'],['barbearia','Barbearia']];
 const diaM=o=>!o?'':o.i<2?quando(o).toLowerCase():dtx(o).toLowerCase(),troca=(t,v)=>t.replace(/\[(nome|dia|hora|servi[çc]o|barbearia)\]/gi,(_,k)=>v[k.toLowerCase().replace('ç','c')]),monta=(t,r)=>troca(t,{nome:pn(r),dia:diaM(D[r.i]),hora:hm(r.m),servico:sv(r),barbearia:'Leão Arte'});

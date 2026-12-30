@@ -1,7 +1,7 @@
 import { Erro, json, sorteia, sha, igual, hashSenha, limite, limpo, texto, imagem } from '../../lib/base.js';
 
 const COOKIE = '__Host-start', DURA = 60 * 864e5;
-/* envio = texto e fotos mandados juntos; só aparece no site o que o dono marcar (envio 0 = foto de oferta) */
+/* envio = uma postagem: fotos e texto. Tudo o que o dono publica aparece no site (envio 0 = foto de oferta) */
 async function envios(db, soSite) {
   const { results } = await db.prepare(`SELECT e.id,e.texto,e.site,e.criado,(SELECT json_group_array(f.id) FROM fotos f WHERE f.envio=e.id) fotos FROM envios e ${soSite ? 'WHERE e.site=1' : ''} ORDER BY e.id DESC LIMIT 200`).all();
   return { envios: results.map(e => ({ ...e, fotos: JSON.parse(e.fotos) })).filter(e => !soSite || e.fotos.length) };
@@ -31,13 +31,12 @@ const publico = {
 const privado = {
   'GET envios': x => envios(x.db),
   async 'POST sair'(x) { await x.db.prepare('DELETE FROM sessoes WHERE hash=?').bind(x.ses).run(); return json({}, 200, { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` }); },
-  async 'POST envio'(x) { return x.db.prepare('INSERT INTO envios (texto,criado) VALUES (?,?) RETURNING id').bind(texto(x.b.texto, 2000), Date.now()).first(); },
+  async 'POST envio'(x) { return x.db.prepare('INSERT INTO envios (texto,site,criado) VALUES (?,1,?) RETURNING id').bind(texto(x.b.texto, 2000), Date.now()).first(); },
   async 'POST foto'(x) {
     const e = Number(x.b.envio) || 0; if (e && !await x.db.prepare('SELECT 1 FROM envios WHERE id=?').bind(e).first()) throw new Erro('Tente enviar de novo.', 404);
     if ((await x.db.prepare('SELECT COUNT(*) n FROM fotos').first()).n >= 400) throw new Erro('Já tem 400 fotos. Remova algumas antigas.');
     return { url: '/i/' + await foto(x.db, e, x.b.dado) };
   },
-  async 'POST mostrar'(x) { await x.db.prepare('UPDATE envios SET site=? WHERE id=?').bind(x.b.site ? 1 : 0, Number(x.b.id) || 0).run(); return envios(x.db); },
   async 'POST remover'(x) { const i = Number(x.b.id) || -1; await x.db.batch([x.db.prepare('DELETE FROM fotos WHERE envio=?').bind(i), x.db.prepare('DELETE FROM envios WHERE id=?').bind(i)]); return envios(x.db); },
   async 'POST ofertas'(x) {
     if (!Array.isArray(x.b.items) || x.b.items.length > 40) throw new Erro('Lista inválida.');

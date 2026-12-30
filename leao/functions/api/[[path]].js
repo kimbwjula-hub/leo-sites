@@ -191,6 +191,8 @@ const privado = {
     if (!f.pix && !f.cartao) throw new Erro('Deixe pelo menos uma forma de pagamento ligada.');
     await guarda(x.env.DB, 'formas', f); return painel(x.env);
   },
+  // Antecedência mínima para o cliente marcar no mesmo dia.
+  async 'POST antecedencia'(x) { if (![0, 35, 40, 45].includes(x.b.seg)) throw new Erro('Escolha um dos tempos.'); await guarda(x.env.DB, 'seg', x.b.seg); return painel(x.env); },
   // Mensagem que abre pronta no WhatsApp do cliente. Vazia = a original.
   async 'POST mensagem'(x) {
     const t = String(x.b.msg ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim();

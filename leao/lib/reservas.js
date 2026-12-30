@@ -14,7 +14,7 @@ export const comTaxa = (f, valor, forma) => f.taxa ? centavos(valor / (1 - (form
 export async function cfg(db) {
   const { results } = await db.prepare('SELECT k,v FROM config').all(), o = {};
   for (const r of results) o[r.k] = JSON.parse(r.v);
-  return { H: o.H, cat: catalogo(o.cat, o.precos || {}, o.off || {}), sec: o.sec || GRUPOS, feito: !!o.feito, msg: o.msg || '', formas: { pix: 1, cartao: 1, taxa: 1, tc: TC[0], ...o.formas, tp: TP }, AG: o.AG || [0, 0, 0, 1, 1, 1, 1], FE: o.FE || { on: false, h: [[540, 720]] } };
+  return { H: o.H, cat: catalogo(o.cat, o.precos || {}, o.off || {}), sec: o.sec || GRUPOS, feito: !!o.feito, msg: o.msg || '', seg: o.seg || 0, formas: { pix: 1, cartao: 1, taxa: 1, tc: TC[0], ...o.formas, tp: TP }, AG: o.AG || [0, 0, 0, 1, 1, 1, 1], FE: o.FE || { on: false, h: [[540, 720]] } };
 }
 export const guarda = (db, k, v) => db.prepare('INSERT INTO config (k,v) VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, JSON.stringify(v)).run();
 export const pega = (db, id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id) ? db.prepare('SELECT * FROM reservas WHERE id=?').bind(id).first() : null;
@@ -30,11 +30,12 @@ const LIVRE = (dia, m, dur) => `NOT EXISTS (SELECT 1 FROM reservas o WHERE o.dia
 export const SEM_CHOQUE = LIVRE('reservas.dia', 'reservas.m', 'reservas.dur');
 
 /* O horário existe, está aberto do começo ao fim do atendimento e ainda não passou? */
-export async function valeHora(db, dia, m, dur, folga = 10, dias = DIAS_CLIENTE) {
+export async function valeHora(db, dia, m, dur, folga, dias = DIAS_CLIENTE) {
   const r = relogio();
   if (typeof dia !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(dia) || !Number.isInteger(m)) return false;
-  if (dia < r.hoje || dia > maisDias(r.hoje, dias - 1) || (dia === r.hoje && m <= r.min + folga)) return false;
-  const k = await cfg(db), { results } = await db.prepare('SELECT m,tipo FROM horarios WHERE dia=?').bind(dia).all(), tem = (c, t) => results.some(x => x.m === c && x.tipo === t);
+  if (dia < r.hoje || dia > maisDias(r.hoje, dias - 1)) return false;
+  const k = await cfg(db); if (dia === r.hoje && m <= r.min + (folga ?? (k.seg ? k.seg - 1 : 10))) return false; // antecedência mínima: com 40, às 9:20 ainda dá para marcar 10:00
+  const { results } = await db.prepare('SELECT m,tipo FROM horarios WHERE dia=?').bind(dia).all(), tem = (c, t) => results.some(x => x.m === c && x.tipo === t);
   return partes(m, dur).every(c => !tem(c, 'b') && (tem(c, 'e') || naFaixa(k, dia, c)));
 }
 
