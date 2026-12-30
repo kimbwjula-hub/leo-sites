@@ -256,6 +256,11 @@ main>section>.wrap{width:100%}
 footer .lg2f{width:220px}
 .hlogo{width:200px;margin:0 0 22px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.45))}
 @media(min-width:760px){.hlogo{width:240px}}
+/* fotos do cliente */
+.nav a[hidden]{display:none}.fo{background:var(--paper);border-radius:20px;overflow:hidden}.fo img{width:100%;aspect-ratio:4/3;object-fit:cover}.fo p{padding:16px 18px 18px;color:var(--txt);font-size:15.5px;white-space:pre-line;overflow-wrap:anywhere}@media(min-width:760px){#fots>*{flex:0 0 360px}}
+.atb{display:flex;gap:8px;margin-bottom:16px}.atb button{flex:1;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:700 16px Inter;cursor:pointer}.atb [aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.ab textarea{width:100%;font:500 16px/1.45 Inter;padding:12px 13px;border:1.5px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);resize:vertical}.ab label.pic1{display:flex;align-items:center;justify-content:center;min-height:92px;margin:0;border:2px dashed #9fb0cc;border-radius:16px;background:#fff;color:var(--ink);font-size:17px;cursor:pointer}
+.mg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mg:not(:empty){margin-top:10px}.mg img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#dfe6f1}.ab h4{font:800 18px Archivo,Inter,sans-serif;margin:26px 0 10px}.ev p{margin-top:10px;color:var(--txt);white-space:pre-line;overflow-wrap:anywhere}.ev .mg:empty+p{margin-top:0}.ab [hidden]{display:none!important}
 /* área do cliente */
 .am{position:fixed;inset:0;z-index:100;background:rgba(3,11,63,.6);display:none;align-items:flex-end;justify-content:center}
 .am.on{display:flex}
@@ -297,7 +302,7 @@ footer .lg2f{width:220px}
 
 <header class="hd">
   <div class="wrap row"><a href="#topo" class="lg" aria-label="Start Solar"><img src="img/logo.png" alt="Start Solar · Engenharia Elétrica" width="502" height="187"></a><a class="wa" data-wa="Olá, Start Solar! Quero um orçamento de energia solar." href="#"><svg><use href="#wa"/></svg>WhatsApp</a></div>
-  <nav class="wrap nav" id="nav"><a href="#empresa">Empresa</a><a href="#servicos">Serviços</a><a href="#ofertas">Ofertas</a><a href="#processo">Como funciona</a><a href="#contato">Contato</a></nav>
+  <nav class="wrap nav" id="nav"><a href="#empresa">Empresa</a><a href="#servicos">Serviços</a><a href="#ofertas">Ofertas</a><a href="#fotos" id="nfot" hidden>Fotos</a><a href="#processo">Como funciona</a><a href="#contato">Contato</a></nav>
 </header>
 
 <main id="topo">
@@ -341,6 +346,11 @@ footer .lg2f{width:220px}
   <div class="car k4" id="kits"><article class="kit"><div class="ki"><img src="img/k1.jpg" alt="Sistema 320 kWh/mês — imagem ilustrativa" loading="lazy"></div><div class="kb"><small class="cat">Energia solar</small><h3>Sistema 320 kWh/mês</h3><p class="sp">Geração mensal anunciada · consulte o dimensionamento</p><div class="pv n">A partir de R$ 9.000</div><a class="btn b-line" data-wa="Olá, Start Solar! Gostaria de um orçamento para o Sistema 320 kWh/mês." href="#">Consultar este sistema</a></div></article><article class="kit"><div class="ki"><img src="img/k2.jpg" alt="Sistema 600 kWh/mês — imagem ilustrativa" loading="lazy"></div><div class="kb"><small class="cat">Energia solar</small><h3>Sistema 600 kWh/mês</h3><p class="sp">Geração mensal anunciada · consulte o dimensionamento</p><div class="pv n">A partir de R$ 13.000</div><a class="btn b-line" data-wa="Olá, Start Solar! Gostaria de um orçamento para o Sistema 600 kWh/mês." href="#">Consultar este sistema</a></div></article><article class="kit"><div class="ki"><img src="img/k3.jpg" alt="Sistema 750 kWh/mês — imagem ilustrativa" loading="lazy"></div><div class="kb"><small class="cat">Energia solar</small><h3>Sistema 750 kWh/mês</h3><p class="sp">Geração mensal anunciada · consulte o dimensionamento</p><div class="pv n">A partir de R$ 14.500</div><a class="btn b-line" data-wa="Olá, Start Solar! Gostaria de um orçamento para o Sistema 750 kWh/mês." href="#">Consultar este sistema</a></div></article><article class="kit"><div class="ki"><img src="img/k4.jpg" alt="Sistema 1.000 kWh/mês — imagem ilustrativa" loading="lazy"></div><div class="kb"><small class="cat">Energia solar</small><h3>Sistema 1.000 kWh/mês</h3><p class="sp">Geração mensal anunciada · consulte o dimensionamento</p><div class="pv n">A partir de R$ 17.000</div><a class="btn b-line" data-wa="Olá, Start Solar! Gostaria de um orçamento para o Sistema 1.000 kWh/mês." href="#">Consultar este sistema</a></div></article></div>
   <p class="hint">Arraste para ver todos os kits →</p>
   <p class="note">Valores a partir dos anunciados no material enviado. Consulte disponibilidade, geração prevista e condições de pagamento. Imagens ilustrativas; a composição será definida no orçamento.</p>
+</div></section>
+
+<section id="fotos" hidden><div class="wrap">
+  <div class="head"><span class="kick">Fotos</span><h2>Nosso trabalho <em>de perto.</em></h2></div>
+  <div class="car" id="fots"></div>
 </div></section>
 
 <section class="dk" id="processo"><div class="wrap">
@@ -389,10 +399,15 @@ footer .lg2f{width:220px}
 </div></footer>
 
 
-<div class="am" id="am"><div class="ab">
+<div class="am" id="am"><div class="ab" role="dialog" aria-modal="true" aria-label="Área do cliente">
   <div class="ah"><h3>Área do cliente</h3><button class="ax" type="button" id="amx" aria-label="Fechar">×</button></div>
-  <div id="alog"><p style="color:var(--txt);font-size:15px">Digite a senha para editar as ofertas do site.</p><label for="apw">Senha</label><input type="password" id="apw" autocomplete="current-password"><button class="btn b-ink" id="ago" type="button">Entrar</button><p class="amsg" id="alm"></p></div>
-  <div id="aed" hidden><p style="color:var(--txt);font-size:14.5px;margin-bottom:12px">Edite as ofertas e toque em <b>Salvar</b>. Marque <b>Destaque</b> na oferta principal.</p><div id="alist"></div><button class="btn add" id="aadd" type="button">+ Adicionar oferta</button><button class="btn b-wa" id="asave" type="button">Salvar alterações</button><p class="amsg" id="asm"></p></div>
+  <form id="alog"><p id="alt" style="color:var(--txt);font-size:15px">Digite a senha para entrar.</p><input name="username" autocomplete="username" value="Start Solar" hidden><label for="apw">Senha</label><input type="password" id="apw" autocomplete="current-password" required><button class="btn b-ink" id="ago">Entrar</button><p class="amsg" id="alm" role="alert"></p></form>
+  <div id="aed" hidden>
+    <div class="atb" role="tablist"><button type="button" role="tab" data-t="afo" aria-selected="true">Fotos</button><button type="button" role="tab" data-t="aof" aria-selected="false">Ofertas</button></div>
+    <div id="afo"><label class="pic1" id="mpl">+ Adicionar fotos<input type="file" accept="image/*" multiple hidden id="mfi"></label><div class="mg" id="mpr"></div><label for="mtx">Texto (se quiser)</label><textarea id="mtx" rows="3" maxlength="2000" placeholder="Conte sobre a obra, uma promoção ou uma ideia"></textarea><button class="btn b-wa" id="men" type="button">Enviar</button><p class="amsg" id="mms" role="status"></p><h4 id="mlt" hidden>Já enviados</h4><div id="mli"></div></div>
+    <div id="aof" hidden><p style="color:var(--txt);font-size:14.5px;margin-bottom:12px">Edite as ofertas e toque em <b>Salvar</b>. Marque <b>Destaque</b> na oferta principal.</p><div id="alist"></div><button class="btn add" id="aadd" type="button">+ Adicionar oferta</button><button class="btn b-wa" id="asave" type="button">Salvar alterações</button><p class="amsg" id="asm" role="status"></p></div>
+    <button class="btn add" id="asai" type="button" style="border:0!important;color:var(--mut)!important">Sair</button>
+  </div>
 </div></div>
 <a class="fwa" data-wa="Olá, Start Solar! Quero saber mais sobre energia solar." href="#" aria-label="WhatsApp"><svg><use href="#wa"/></svg></a>
 <script>
@@ -417,22 +432,41 @@ function wa(t){return "https://wa.me/"+WA+"?text="+encodeURIComponent(t)}
 function render(items){if(!items||!items.length)return;K.innerHTML=items.map(function(x){return '<article class="kit'+(x.hot?' feat':'')+'"><div class="ki"><img src="'+esc(x.img)+'" alt="'+esc(x.name)+'" loading="lazy">'+(x.hot?'<span class="hot">Oferta do mês</span>':'')+'</div><div class="kb">'+(x.cat?'<small class="cat">'+esc(x.cat)+'</small>':'')+'<h3>'+esc(x.name)+'</h3>'+(x.desc?'<p class="sp">'+esc(x.desc)+'</p>':'')+(x.price?'<div class="pv n">'+esc(x.price)+'</div>':'')+(x.parc?'<div class="pp">ou <b>'+esc(x.parc)+'</b></div>':'')+'<a class="btn b-line" target="_blank" rel="noopener" href="'+wa("Olá, Start Solar! Tenho interesse no "+x.name+(x.desc?" ("+x.desc+")":"")+".")+'">Consultar este sistema</a></div></article>'}).join("")}
 fetch("/api/ofertas",{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.items){ITEMS=d.items;render(ITEMS)}}).catch(function(){});
 /* admin */
-var am=document.getElementById("am"),PW=sessionStorage.getItem("dampw")||"",$=function(i){return document.getElementById(i)},ED=[];
-function open(){am.classList.add("on");document.body.style.overflow="hidden";if(PW)showEd()}
+var am=document.getElementById("am"),CV=new URLSearchParams(location.search).get("convite"),$=function(i){return document.getElementById(i)},ED=[];
+function open(){am.classList.add("on");document.body.style.overflow="hidden";if(!CV)ped("envios").then(showEd,function(){})}
 function close(){am.classList.remove("on");document.body.style.overflow="";if(location.hash=="#admin")history.replaceState(null,"",location.pathname)}
 $("amx").onclick=close;am.onclick=function(e){if(e.target===am)close()};
 document.querySelectorAll('a[href="#admin"]').forEach(function(a){a.onclick=function(e){e.preventDefault();open()}});
 if(location.hash=="#admin")open();
-$("ago").onclick=function(){var p=$("apw").value;$("alm").textContent="Verificando…";fetch("/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pass:p})}).then(function(r){if(!r.ok)throw 0;PW=p;sessionStorage.setItem("dampw",p);showEd()}).catch(function(){$("alm").textContent="Senha incorreta."})};
-$("apw").onkeydown=function(e){if(e.key=="Enter")$("ago").click()};
-function showEd(){$("alog").hidden=true;$("aed").hidden=false;ED=JSON.parse(JSON.stringify(ITEMS));draw()}
+/* todos os pedidos da área do cliente passam aqui */
+function ped(r,b){return fetch("/api/"+r,b?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}:{cache:"no-store"}).then(function(x){return x.json().then(function(d){if(!x.ok){if(d.sair)sai();throw new Error(d.erro)}return d},function(){throw new Error("Algo deu errado. Tente de novo.")})},function(){throw new Error("Sem internet. Tente de novo.")})}
+function sai(){$("aed").hidden=true;$("alog").hidden=false}
+if(CV){$("alt").textContent="Crie a senha da área do cliente. São 8 letras ou números, no mínimo.";$("apw").autocomplete="new-password";$("ago").textContent="Criar senha";open()}
+$("alog").onsubmit=function(e){e.preventDefault();var b=$("ago");b.disabled=true;$("alm").textContent="";ped(CV?"criar-senha":"entrar",{senha:$("apw").value,convite:CV}).then(function(){if(CV){CV=null;history.replaceState(null,"",location.pathname);$("alt").textContent="Digite a senha para entrar.";b.textContent="Entrar"}$("apw").value="";return ped("envios").then(showEd)}).catch(function(x){$("alm").textContent=x.message}).then(function(){b.disabled=false})};
+$("asai").onclick=function(){ped("sair",{}).then(sai,sai)};
+document.querySelectorAll(".atb button").forEach(function(b){b.onclick=function(){document.querySelectorAll(".atb button").forEach(function(c){var o=c===b;c.setAttribute("aria-selected",o);$(c.dataset.t).hidden=!o})}});
+function showEd(d){$("alog").hidden=true;$("aed").hidden=false;ED=JSON.parse(JSON.stringify(ITEMS));draw();lista(d)}
+/* fotos e textos */
+var FS=[],ind=false;
+function lista(d){$("mlt").hidden=!d.envios.length;$("mli").innerHTML=d.envios.map(function(e){return '<div class="ae ev" data-id="'+e.id+'"><div class="mg">'+e.fotos.map(function(f){return '<a href="/i/'+f+'" target="_blank" rel="noopener"><img src="/i/'+f+'" alt="Foto enviada" loading="lazy"></a>'}).join("")+'</div>'+(e.texto?'<p>'+esc(e.texto)+'</p>':'')+'<div class="rw">'+(e.fotos.length?'<label class="hk"><input type="checkbox" data-m'+(e.site?' checked':'')+'>Mostrar no site</label>':'<span class="hk"></span>')+'<button type="button" class="del" data-r>Remover</button></div></div>'}).join("");site({envios:d.envios.filter(function(e){return e.site&&e.fotos.length})})}
+function site(d){var h=d.envios.map(function(e){return e.fotos.map(function(f,i){return '<figure class="fo"><img src="/i/'+f+'" alt="'+esc(e.texto||"Trabalho da Start Solar").slice(0,120)+'" loading="lazy">'+(e.texto&&!i?'<p>'+esc(e.texto)+'</p>':'')+'</figure>'}).join("")}).join("");$("fots").innerHTML=h;$("fotos").hidden=$("nfot").hidden=!h}
+ped("fotos").then(site).catch(function(){});
+function previas(){$("mpr").innerHTML="";FS.forEach(function(f){var i=new Image();i.src=URL.createObjectURL(f);i.alt="Foto escolhida";$("mpr").appendChild(i)});$("mpl").firstChild.nodeValue=FS.length?"+ Adicionar mais":"+ Adicionar fotos"}
+$("mfi").onchange=function(){if(!ind)FS=FS.concat([].slice.call(this.files)).slice(0,20);this.value="";$("mms").textContent="";previas()};
+function b64(b){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=no;r.readAsDataURL(b)})}
+$("men").onclick=function(){var tx=$("mtx").value.trim(),b=this,m=$("mms"),n=0,ruim=[],id;if(ind)return;if(!FS.length&&!tx)return m.textContent="Escolha uma foto ou escreva um texto.";ind=true;b.disabled=true;m.textContent="Enviando…";
+ var fila=FS.map(function(f){return function(){m.textContent="Enviando foto "+(++n)+" de "+FS.length+"…";return shrink(f).then(b64).catch(function(){ruim.push(f)}).then(function(d){if(d)return (id?Promise.resolve():novo()).then(function(){return ped("foto",{envio:id,dado:d})}).catch(function(x){if(!id)throw x;ruim.push(f)})})}});
+ function novo(){return ped("envio",{texto:tx}).then(function(d){id=d.id;$("mtx").value=""})}
+ fila.reduce(function(p,g){return p.then(g)},Promise.resolve()).then(function(){if(!id&&tx&&!FS.length)return novo()}).then(function(){FS=ruim;previas();m.textContent=ruim.length?(ruim.length==1?"Uma foto não foi.":ruim.length+" fotos não foram.")+" Tente enviar de novo.":"Enviado!";return ped("envios").then(lista)}).catch(function(x){m.textContent=x.message}).then(function(){ind=false;b.disabled=false})};
+$("mli").addEventListener("change",function(e){if(!e.target.hasAttribute("data-m"))return;var c=e.target,o=c.checked;c.disabled=true;ped("mostrar",{id:+c.closest(".ev").dataset.id,site:o}).then(function(d){lista(d);$("mms").textContent=o?"Já aparece no site, em Fotos.":"Não aparece mais no site."},function(x){c.checked=!o;c.disabled=false;$("mms").textContent=x.message})});
+$("mli").addEventListener("click",function(e){var b=e.target;if(!b.hasAttribute("data-r"))return;if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Toque de novo para remover";setTimeout(function(){delete b.dataset.ok;b.textContent="Remover"},4000);return}b.disabled=true;ped("remover",{id:+b.closest(".ev").dataset.id}).then(lista,function(x){b.disabled=false;$("mms").textContent=x.message})});
 function draw(){$("alist").innerHTML=ED.map(function(x,i){return '<div class="ae" data-i="'+i+'"><div class="tp"><img class="th" src="'+esc(x.img)+'" alt=""><div class="ph"><label>📷 Tirar foto<input type="file" accept="image/*" capture="environment" hidden data-f="img"></label><label>🖼️ Galeria<input type="file" accept="image/*" hidden data-f="img"></label></div></div><label>Nome</label><input type="text" data-f="name" value="'+esc(x.name)+'" placeholder="Ex.: Kit Casa"><label>Categoria</label><input type="text" data-f="cat" value="'+esc(x.cat)+'" placeholder="Ex.: Residencial"><label>Detalhes</label><input type="text" data-f="desc" value="'+esc(x.desc)+'" placeholder="Ex.: 4 placas · 2,44 kWp"><div class="g2"><div><label>Preço à vista</label><input type="text" data-f="price" value="'+esc(x.price)+'" placeholder="R$ 9.890"></div><div><label>Parcelado</label><input type="text" data-f="parc" value="'+esc(x.parc)+'" placeholder="72x de R$ 239"></div></div><div class="rw"><label class="hk"><input type="checkbox" data-f="hot"'+(x.hot?" checked":"")+'>Destaque</label>'+(i?'<button type="button" data-a="up">↑ Subir</button>':'')+'<button type="button" class="del" data-a="del">Remover</button></div></div>'}).join("")}
 $("alist").addEventListener("input",function(e){var f=e.target.dataset.f,c=e.target.closest(".ae");if(!f||!c||f=="img")return;var x=ED[+c.dataset.i];if(f=="hot"){ED.forEach(function(y){y.hot=false});x.hot=e.target.checked;draw()}else x[f]=e.target.value});
-$("alist").addEventListener("change",function(e){if(e.target.dataset.f!="img"||!e.target.files[0])return;var c=e.target.closest(".ae"),i=+c.dataset.i,th=c.querySelector(".th");$("asm").textContent="Enviando foto…";shrink(e.target.files[0]).then(function(b){return fetch("/api/img",{method:"POST",headers:{"x-admin-pass":PW,"content-type":"image/jpeg"},body:b})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){ED[i].img=d.url;th.src=d.url;$("asm").textContent="Foto pronta. Toque em Salvar."}).catch(function(){$("asm").textContent="Não foi possível enviar a foto."})});
+$("alist").addEventListener("change",function(e){if(e.target.dataset.f!="img"||!e.target.files[0])return;var c=e.target.closest(".ae"),i=+c.dataset.i,th=c.querySelector(".th");$("asm").textContent="Enviando foto…";shrink(e.target.files[0]).then(b64).then(function(d){return ped("foto",{dado:d})}).then(function(d){ED[i].img=d.url;th.src=d.url;$("asm").textContent="Foto pronta. Toque em Salvar."}).catch(function(){$("asm").textContent="Não foi possível enviar a foto."})});
 $("alist").addEventListener("click",function(e){var a=e.target.dataset.a;if(!a)return;var i=+e.target.closest(".ae").dataset.i;if(a=="del"){if(!confirm("Remover esta oferta?"))return;ED.splice(i,1)}if(a=="up"){var t=ED[i];ED[i]=ED[i-1];ED[i-1]=t}draw()});
 $("aadd").onclick=function(){ED.push({id:"o"+Date.now(),cat:"",name:"Nova oferta",desc:"",price:"",parc:"",img:"img/k1.jpg",hot:false});draw();$("alist").lastElementChild.scrollIntoView({behavior:"smooth"})};
-$("asave").onclick=function(){$("asm").textContent="Salvando…";fetch("/api/ofertas",{method:"PUT",headers:{"x-admin-pass":PW,"content-type":"application/json"},body:JSON.stringify({items:ED})}).then(function(r){if(r.status==401){sessionStorage.removeItem("dampw");PW="";throw 1}if(!r.ok)throw 0;ITEMS=JSON.parse(JSON.stringify(ED));render(ITEMS);$("asm").textContent="✓ Salvo! O site já mostra as novas ofertas."}).catch(function(x){$("asm").textContent=x===1?"Senha expirou, entre de novo.":"Erro ao salvar. Tente de novo."})};
-function shrink(f){return new Promise(function(ok,no){var im=new Image();im.onload=function(){var s=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(function(b){b?ok(b):no()},"image/jpeg",.84)};im.onerror=no;im.src=URL.createObjectURL(f)})}
+$("asave").onclick=function(){$("asm").textContent="Salvando…";ped("ofertas",{items:ED}).then(function(d){ITEMS=d.items;render(ITEMS);$("asm").textContent="Salvo! O site já mostra as novas ofertas."}).catch(function(x){$("asm").textContent=x.message})};
+function shrink(f){return new Promise(function(ok,no){var im=new Image();im.onload=function(){var s=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(function(b){b?ok(b):no()},"image/jpeg",.8)};im.onerror=no;im.src=URL.createObjectURL(f)})}
 })();
 </script>
 </body>

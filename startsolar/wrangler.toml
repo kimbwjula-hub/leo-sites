@@ -1,0 +1,8 @@
+name = "startsolar"
+pages_build_output_dir = "."
+compatibility_date = "2026-11-22"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "startsolar"
+database_id = "4e6a4d0a-0d02-474f-b5a4-a9631fe83366"
