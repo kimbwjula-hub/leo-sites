@@ -1,0 +1,8 @@
+name = "nitrovideos"
+pages_build_output_dir = "site"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nitrovideos"
+database_id = "12124b90-6d76-4b68-8021-c60700822a02"
