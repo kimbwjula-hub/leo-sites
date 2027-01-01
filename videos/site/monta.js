@@ -65,16 +65,17 @@ export async function camada(m, mo) {
   return { cores: [c1, c2, c3].flat().map(v => v / 255), desenha, ativa };
 }
 /* ---------- placa de vídeo: junta base, mapas e logo ---------- */
-export function pintor(cv, junto) {
+/* modo: falso = mapas em quatro partes; 1 = prévia, tudo num vídeo só; 2 = mapas em vermelho, verde e azul, como vêm no ZIP */
+export function pintor(cv, modo) {
   const gl = cv.getContext('webgl', { alpha: false, preserveDrawingBuffer: true, antialias: false }); if (!gl) throw new Error('Este navegador não consegue montar o vídeo. Use o Chrome atualizado.');
   const sh = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); return q; }, p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 u;void main(){u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'));
   gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision highp float;varying vec2 u;uniform sampler2D b,m,o;uniform mat3 c;uniform float j;
     float q(vec2 k){vec2 v=clamp(u,.003,.997)*.5+k*.5;return j>.5?texture2D(b,vec2(.5+v.x*.5,v.y)).r:texture2D(m,v).r;}
-    void main(){vec3 f=j>.5?texture2D(b,vec2(clamp(u.x,.002,.998)*.5,u.y)).rgb:texture2D(b,u).rgb;f=min(f+c*vec3(q(vec2(0.)),q(vec2(1.,0.)),q(vec2(0.,1.))),1.);vec4 l=texture2D(o,u);gl_FragColor=vec4(l.rgb+f*(1.-l.a),1.);}`));
+    void main(){vec3 f=j>.5&&j<1.5?texture2D(b,vec2(clamp(u.x,.002,.998)*.5,u.y)).rgb:texture2D(b,u).rgb;f=min(f+c*(j>1.5?texture2D(m,u).rgb:vec3(q(vec2(0.)),q(vec2(1.,0.)),q(vec2(0.,1.)))),1.);vec4 l=texture2D(o,u);gl_FragColor=vec4(l.rgb+f*(1.-l.a),1.);}`));
   gl.linkProgram(p); gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   ['b', 'm', 'o'].forEach((n, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.uniform1i(gl.getUniformLocation(p, n), i); });
-  gl.uniform1f(gl.getUniformLocation(p, 'j'), junto ? 1 : 0); const uc = gl.getUniformLocation(p, 'c'), ov = tela(cv.width, cv.height), ox = ov.getContext('2d'); ox.scale(cv.width / W, cv.height / H); let cam, limpa;
+  gl.uniform1f(gl.getUniformLocation(p, 'j'), +modo || 0); const uc = gl.getUniformLocation(p, 'c'), ov = tela(cv.width, cv.height), ox = ov.getContext('2d'); ox.scale(cv.width / W, cv.height / H); let cam, limpa;
   return {
     marca(c) { cam = c; limpa = false; gl.uniformMatrix3fv(uc, false, c.cores); },
     quadro(t, base, mapas) {
@@ -95,9 +96,9 @@ async function pega(u, soma) {
 export async function montaVideo(mo, m, conta, para) {
   if (!('VideoEncoder' in window)) throw new Error('Este navegador não monta vídeo. Abra no Chrome atualizado.');
   const M = await import('/mediabunny.mjs'), dir = `/modelos/${mo.id}/`; let tem = 0; const soma = n => { tem += n; conta('Baixando o modelo', Math.min(1, tem / mo.bytes)); };
-  const bs = []; for (const b of mo.base) bs.push(await pega(dir + b, soma)); const mapas = await pega(dir + 'mapas.mp4', soma), som = await pega(dir + 'audio.m4a', soma); if (para()) return null;
+  let bs = [], mapas, som; if (mo.blobs) { bs = [mo.blobs.base]; ({ mapas, som } = mo.blobs); } else { for (const b of mo.base) bs.push(await pega(dir + b, soma)); mapas = await pega(dir + 'mapas.mp4', soma); som = await pega(dir + 'audio.m4a', soma); } if (para()) return null;
   let esc = 0; for (const [w, h, r] of [[1080, 1920, 9e6], [720, 1280, 5e6]]) if (await M.canEncodeVideo('avc', { width: w, height: h, bitrate: r })) { esc = [w, h, r]; break; } if (!esc) throw new Error('Este aparelho não consegue gravar o vídeo em MP4. Tente pelo Chrome do computador.');
-  const cv = tela(esc[0], esc[1]), pt = pintor(cv), abre = b => new M.Input({ source: new M.BlobSource(b), formats: M.ALL_FORMATS }), I = [new Blob(bs), mapas, som].map(abre); let trava, out, A, B; try { trava = await navigator.wakeLock?.request('screen'); } catch {}
+  const cv = tela(esc[0], esc[1]), pt = pintor(cv, mo.cheio ? 2 : 0), abre = b => new M.Input({ source: new M.BlobSource(b), formats: M.ALL_FORMATS }), I = [new Blob(bs), mapas, som].map(abre); let trava, out, A, B; try { trava = await navigator.wakeLock?.request('screen'); } catch {}
   try {
     pt.marca(await camada(m, mo)); const [tb, tm, ts] = [await I[0].getPrimaryVideoTrack(), await I[1].getPrimaryVideoTrack(), await I[2].getPrimaryAudioTrack()];
     out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }); const vs = new M.CanvasSource(cv, { codec: 'avc', bitrate: esc[2], keyFrameInterval: 2 }), as = new M.EncodedAudioPacketSource('aac'); out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as); await out.start();
