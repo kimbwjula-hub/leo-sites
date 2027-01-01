@@ -103,7 +103,7 @@ const ABAS = [['videos', 'Vídeos'], ['plano', 'Assinatura'], ['mat', 'Materiais
 const corpo = {
   videos(c) {
     const f = falta(c), a = c.feitos - total(c), ag = F.entregas.filter(e => e.ciclo === c.vence), an = F.entregas.filter(e => e.ciclo !== c.vence), li = e => `<a class="li v" href="#c/${c.id}/video/${e.id}"><span><b>${esc(e.nome || 'Vídeo de ' + quando(e.criado))}</b>${ENV(e)}</span>${I('dir')}</a>`;
-    return `<section class="g1"><div class="gr"><b>${f}</b><span>${f === 1 ? 'vídeo para entregar' : f ? 'vídeos para entregar' : 'Tudo entregue'}<small>${c.feitos} de ${total(c)} até ${dia(c.vence)}${a > 0 ? `, ${a} a mais` : ''}</small></span></div>${barra(c)}<a class="bt" href="#c/${c.id}/video">Enviar vídeo</a><button class="bt s" id="ar">Área do cliente</button></section>${c.sobra ? `<p class="sb" style="margin-top:14px">${q(c.videos, 'vídeo')} do plano e ${c.sobra} que ${c.sobra === 1 ? 'ficou' : 'ficaram'} do mês passado.</p>` : ''}${ag.length ? `<div class="ls"><h2>Deste mês</h2>${ag.map(li).join('')}</div>` : ''}${an.length ? `<div class="ls"><h2>Meses anteriores</h2>${an.map(li).join('')}</div>` : ''}`;
+    return `<section class="g1"><div class="gr"><b>${f}</b><span>${f === 1 ? 'vídeo para entregar' : f ? 'vídeos para entregar' : 'Tudo entregue'}<small>${c.feitos} de ${total(c)} até ${dia(c.vence)}${a > 0 ? `, ${a} a mais` : ''}</small></span></div>${barra(c)}<a class="bt" href="#c/${c.id}/video">Enviar vídeo</a><a class="bt s" href="#c/${c.id}/pronto">Vídeos prontos</a><button class="bt s" id="ar">Área do cliente</button></section>${c.sobra ? `<p class="sb" style="margin-top:14px">${q(c.videos, 'vídeo')} do plano e ${c.sobra} que ${c.sobra === 1 ? 'ficou' : 'ficaram'} do mês passado.</p>` : ''}${ag.length ? `<div class="ls"><h2>Deste mês</h2>${ag.map(li).join('')}</div>` : ''}${an.length ? `<div class="ls"><h2>Meses anteriores</h2>${an.map(li).join('')}</div>` : ''}`;
   },
   plano(c) { return `${!c.ativa ? '<p class="at">Assinatura pausada. Ela não conta no total.</p>' : atraso(c) ? `<p class="at">O pagamento venceu em ${dia(c.vence)}.</p>` : ''}<div class="li"><span>Vídeos por mês</span><strong>${c.videos}</strong></div><div class="li"><span>Valor</span><strong>${R(c.preco)}</strong></div><div class="li"><span>Próximo pagamento</span><strong>${dia(c.vence)}</strong></div><div class="rp">${c.ativa ? '<button class="bt" id="re">Recebi o pagamento</button>' : '<button class="bt" id="pa">Voltar assinatura</button>'}<button class="bt s" id="mp">Mudar assinatura</button>${c.ativa ? '<button class="lk" id="pa" style="margin-top:8px">Pausar assinatura</button>' : ''}</div>${F.pagos.length ? `<div class="ls"><h2>Pagamentos recebidos</h2>${F.pagos.map(p => `<div class="li"><span><b>${R(p.valor)}</b><small>Venceu em ${dia(p.ciclo)}</small></span><small>${quando(p.criado)}</small></div>`).join('')}</div>` : ''}`; },
   mat: () => `${F.mat.length ? '' : '<h2>Nenhum material ainda</h2><p class="sb">Coloque as fotos das obras, da equipe e da loja.</p>'}${cMat()}`,
@@ -151,6 +151,13 @@ function videoCli(eid) {
   if (e) $('#tv').onclick = () => { const d = folha(`<h2>Tirar este vídeo?</h2><p class="sb">Ele some daqui e da área do cliente. Não tem volta.</p><p class="er" role="alert"></p><div class="rp"><button class="bt r" id="lo">Tirar</button><button class="lk" data-x>Voltar</button></div>`); $('#lo').onclick = ev => faz(ev.currentTarget, async () => { await api('tirar-entrega', { id, entrega: e.id }); d.close(); history.replaceState(null, '', '#c/' + id); cliente(); diz('Vídeo tirado.'); }, $('#fo .er')); };
 }
 
+/* ---------- vídeos prontos com a marca do cliente ---------- */
+async function prontos() {
+  const c = F.c, id = c.id, cabeca = volta('#c/' + id); if (!c.logo) return tela(cabeca + `<h1>Vídeos prontos</h1><p class="sb">Coloque a logo de ${esc(c.nome)} para ver os vídeos com a marca dele.</p><div class="rp"><a class="bt" href="#c/${id}/dados">Colocar logo</a></div>`);
+  tela(cabeca + '<h1>Vídeos prontos</h1><p class="sb">Carregando…</p>'); const { abrePronto } = await import('/pronto.js'); if (location.hash !== `#c/${id}/pronto`) return;
+  await abrePronto(v, { c, marca: F.marca, src: '/api/arquivo/' + c.logo, diz, cabeca, salva: b => api('marca', { id, ...b }) });
+}
+
 /* ---------- meu Pix ---------- */
 const TP = [['celular', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória']];
 async function meuPix() {
@@ -168,7 +175,7 @@ function edita(o) {
 async function rota() {
   $$('dialog[open]').forEach(d => d.close()); const p = location.hash.slice(1).split('/');
   try {
-    if (p[0] === 'c' && +p[1]) { if (F?.c.id !== +p[1]) aba = 'videos'; await api('cliente?id=' + +p[1]); if (p[2] === 'video') videoCli(+p[3] || 0); else if (p[2] && ['dados', 'plano', 'info'].includes(p[2])) edita(p[2]); else cliente(); }
+    if (p[0] === 'c' && +p[1]) { if (F?.c.id !== +p[1]) aba = 'videos'; await api('cliente?id=' + +p[1]); if (p[2] === 'video') videoCli(+p[3] || 0); else if (p[2] === 'pronto') await prontos(); else if (p[2] && ['dados', 'plano', 'info'].includes(p[2])) edita(p[2]); else cliente(); }
     else if (p[0] === 'pix') await meuPix();
     else { if (!L.length || p[0] !== 'novo') await api('clientes'); if (p[0] === 'novo') { if (+p[1]) { await api('cliente?id=' + +p[1]); novo3(); } else p[1] === 'plano' ? novo2() : novo1(); } else { novo = null; inicio(); } }
   } catch (e) { if ($('.ent')) return; tela(`<div class="vz"><h2>${esc(e.message)}</h2><p class="sb"></p><button class="bt" id="dn">Tentar de novo</button></div>${volta('#', 'Clientes')}`); $('#dn').onclick = rota; }

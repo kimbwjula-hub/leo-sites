@@ -33,7 +33,8 @@ async function ficha(x, id) {
     x.db.prepare('SELECT id,nome,criado,ciclo,legenda,arquivo,url,estado,pedido FROM entregas WHERE cliente=? ORDER BY id DESC LIMIT 300').bind(id),
     x.db.prepare("SELECT id,tipo,nome,CASE WHEN tipo='link' THEN dado END url FROM arquivos WHERE cliente=? AND tipo NOT IN ('logo','entrega') ORDER BY criado DESC,id").bind(id),
     x.db.prepare('SELECT ciclo,novo,valor,criado FROM pagamentos WHERE cliente=? ORDER BY id DESC LIMIT 6').bind(id)]);
-  return { ...await lista(x), id, entregas: e.results, mat: a.results, pagos: p.results };
+  const m = await x.db.prepare('SELECT v FROM ajustes WHERE k=?').bind('marca-' + id).first();
+  return { ...await lista(x), id, marca: JSON.parse(m?.v ?? 'null'), entregas: e.results, mat: a.results, pagos: p.results };
 }
 const mais1 = (d, dia) => { const [a, m] = d.split('-').map(Number), u = new Date(Date.UTC(a, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(a, m, Math.min(dia, u))).toISOString().slice(0, 10); };
 async function some(x, l) { if (x.env.ARQ) for (const a of l) if (a.tipo !== 'link' && (a.guardado ?? 1)) await x.env.ARQ.delete(a.id); }
@@ -99,6 +100,11 @@ const privado = {
     const c = await cliente(x, x.b.id), v = await x.db.prepare('DELETE FROM entregas WHERE id=? AND cliente=? RETURNING arquivo').bind(Number(x.b.entrega) || 0, c.id).first();
     if (v?.arquivo) await tiraArq(x, v.arquivo); return ficha(x, c.id);
   },
+  /* cores e frase usadas nos vídeos prontos deste cliente */
+  async 'POST marca'(x) {
+    const c = await cliente(x, x.b.id), m = { cor1: String(x.b.cor1 ?? ''), cor2: String(x.b.cor2 ?? ''), frase: limpo(x.b.frase, 60) }; if (![m.cor1, m.cor2].every(v => /^#[0-9a-f]{6}$/i.test(v))) throw new Erro('Escolha as cores de novo.');
+    await x.db.prepare('INSERT INTO ajustes VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind('marca-' + c.id, JSON.stringify(m)).run(); return { ok: 1 };
+  },
   'GET pix': async x => ({ pix: await lePix(x) }),
   async 'POST pix'(x) { const p = confere(x.b); await x.db.prepare("INSERT INTO ajustes VALUES ('pix',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(p)).run(); return { pix: p }; },
   /* Vídeo sobe em partes: passa do limite de 100 MB e, se a internet cair, repete só o pedaço. */
@@ -154,7 +160,7 @@ const privado = {
   async 'POST apagar'(x) {
     const c = await cliente(x, x.b.id); if (limpo(x.b.nome, 60).toLowerCase() !== c.nome.toLowerCase()) throw new Erro('Escreva o nome igual está no cadastro.');
     await some(x, (await x.db.prepare('SELECT id,tipo,dado IS NULL guardado FROM arquivos WHERE cliente=?').bind(c.id).all()).results);
-    await x.db.batch([...['arquivos', 'entregas', 'pagamentos', 'envios'].map(t => x.db.prepare(`DELETE FROM ${t} WHERE cliente=?`).bind(c.id)), x.db.prepare('DELETE FROM clientes WHERE id=?').bind(c.id)]);
+    await x.db.batch([...['arquivos', 'entregas', 'pagamentos', 'envios'].map(t => x.db.prepare(`DELETE FROM ${t} WHERE cliente=?`).bind(c.id)), x.db.prepare('DELETE FROM ajustes WHERE k=?').bind('marca-' + c.id), x.db.prepare('DELETE FROM clientes WHERE id=?').bind(c.id)]);
     return lista(x);
   }
 };
