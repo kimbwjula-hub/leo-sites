@@ -109,7 +109,7 @@ export async function montaVideo(mo, m, conta, para) {
       const fa = a.value.toVideoFrame(), fb = b.value.toVideoFrame(); try { pt.quadro(n / FPS, fa, fb); } finally { fa.close(); fb.close(); a.value.close(); b.value.close(); }
       await vs.add(n / FPS, 1 / FPS); if (n % 6 === 0) { conta('Montando o vídeo', n / mo.quadros); if (para()) { await out.cancel(); return null; } }
     }
-    if (n < mo.quadros - 3) throw new Error('O vídeo parou no meio. Tente de novo.'); vs.close(); await voz; conta('Finalizando', 1); await out.finalize(); return new Blob([out.target.buffer], { type: 'video/mp4' });
+    if (n < mo.quadros - 15) throw new Error('O vídeo parou no meio. Tente de novo.'); vs.close(); await voz; conta('Finalizando', 1); await out.finalize(); return new Blob([out.target.buffer], { type: 'video/mp4' });
   } catch (e) { try { if (out && out.state !== 'finalized') await out.cancel(); } catch {} console.error(e); throw /^[A-ZÀ-Ú][a-zà-ú]+ .*\.$/.test(e?.message || '') && !/[A-Z]{2}|Error/.test(e.message) ? e : new Error('Não deu para montar neste aparelho. Feche outros aplicativos e tente de novo.'); }
   finally { try { await A?.return(); await B?.return(); } catch {} pt.fecha(); try { await trava?.release(); } catch {} }
 }
