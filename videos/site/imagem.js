@@ -27,7 +27,7 @@ async function comImg(b, max, svg) {
 async function comBitmap(b, max) { const i = await createImageBitmap(b); try { return tela(i, i.width, i.height, max); } finally { i.close?.(); } }
 export async function abreImagem(a, max = 2600) {
   const d = await le(a), t = tipo(d), b = new Blob([d], { type: t.startsWith('image/') ? t : a.type || 'image/jpeg' });
-  if (t === 'video') throw new Error('Isso é um vídeo. Coloque ele como link.');
+  if (t === 'video') throw new Error('Isso é um vídeo, não uma foto.');
   if (t === 'pdf') throw new Error('Isso é um PDF. Abra ele, tire um print e escolha o print.');
   if (t === 'pagina') throw new Error('Esse arquivo é uma página, não a imagem. Tire um print dela e escolha o print.');
   try { return await comImg(b, max, t === 'image/svg+xml'); } catch {}

@@ -1,6 +1,7 @@
+import { codigo, confere } from '../../lib/pix.js';
 import { Erro, json, sorteia, sha, igual, hashSenha, hoje, limite, limpo, texto, imagem } from '../../lib/base.js';
 
-const COOKIE = '__Host-videos', DURA = 90 * 864e5, FOTO = 18e5, MINI = 12e4, VIDEO = 95e6;
+const COOKIE = '__Host-videos', DURA = 90 * 864e5, FOTO = 18e5, MINI = 12e4, VIDEO = 1e9, PARTE = 8 * 1048576;
 const dataOk = d => /^\d{4}-\d\d-\d\d$/.test(d || '') && new Date(d + 'T00:00:00Z').toJSON()?.slice(0, 10) === d;
 const bytes = d => Uint8Array.from(atob(d), c => c.charCodeAt(0));
 const cliente = async (x, id) => { const c = Number.isInteger(id) && await x.db.prepare('SELECT * FROM clientes WHERE id=?').bind(id).first(); if (!c) throw new Erro('Cliente não encontrado.', 404); return c; };
@@ -11,7 +12,7 @@ function dados(b) {
   if (nome.length < 2) throw new Erro('Escreva o nome da empresa.');
   if (wa && !/^[1-9]\d{9,10}$/.test(wa)) throw new Erro('Escreva o WhatsApp com o DDD. Exemplo: (77) 90000-0000');
   if (insta && !/^[a-z0-9._]{1,30}$/.test(insta)) throw new Erro('Confira o Instagram. Exemplo: @empresa');
-  return [nome, wa, insta, limpo(b.cidade, 60)];
+  return [nome, wa, insta, limpo(b.cidade, 60), limpo(b.ramo, 60)];
 }
 function plano(b) {
   const videos = Number(b.videos), preco = Math.round(Number(b.preco) * 100) / 100;
@@ -20,20 +21,22 @@ function plano(b) {
   if (!dataOk(b.vence)) throw new Erro('Escolha a data do próximo pagamento.');
   return [videos, preco, b.vence, +b.vence.slice(8)];
 }
+const lePix = async x => JSON.parse((await x.db.prepare("SELECT v FROM ajustes WHERE k='pix'").first())?.v ?? 'null');
+function endereco(v) { let u; try { u = new URL(String(v ?? '').trim()); } catch {} if (!u || !/^https?:$/.test(u.protocol) || u.href.length > 1500) throw new Erro('Cole o link inteiro, começando com https://'); return u; }
 /* O mês do cliente vai de um pagamento ao outro. Os vídeos contam pelo vencimento em que foram entregues. */
 async function lista(x) {
-  const { results } = await x.db.prepare('SELECT c.*, (SELECT COUNT(*) FROM entregas e WHERE e.cliente=c.id AND e.ciclo=c.vence) feitos, (SELECT COUNT(*) FROM arquivos a WHERE a.cliente=c.id AND a.tipo<>\'logo\') mat FROM clientes c ORDER BY c.nome COLLATE NOCASE').all();
-  return { hoje: hoje(), video: !!x.env.ARQ, l: results.map(({ dia, criado, ...c }) => c) };
+  const { results } = await x.db.prepare('SELECT c.*, (SELECT COUNT(*) FROM entregas e WHERE e.cliente=c.id AND e.ciclo=c.vence) feitos, (SELECT COUNT(*) FROM arquivos a WHERE a.cliente=c.id AND a.tipo NOT IN (\'logo\',\'entrega\')) mat, (SELECT COUNT(*) FROM entregas e WHERE e.cliente=c.id AND e.estado=\'ajuste\') pedidos FROM clientes c ORDER BY c.nome COLLATE NOCASE').all();
+  return { hoje: hoje(), video: !!x.env.ARQ, pix: !!await lePix(x), l: results.map(({ dia, criado, ...c }) => c) };
 }
 async function ficha(x, id) {
   const c = await cliente(x, id), [e, a, p] = await x.db.batch([
-    x.db.prepare('SELECT id,nome,criado FROM entregas WHERE cliente=? AND ciclo=? ORDER BY id DESC').bind(id, c.vence),
-    x.db.prepare("SELECT id,tipo,nome,CASE WHEN tipo='link' THEN dado END url FROM arquivos WHERE cliente=? AND tipo<>'logo' ORDER BY criado DESC,id").bind(id),
+    x.db.prepare('SELECT id,nome,criado,ciclo,legenda,arquivo,url,estado,pedido FROM entregas WHERE cliente=? ORDER BY id DESC LIMIT 300').bind(id),
+    x.db.prepare("SELECT id,tipo,nome,CASE WHEN tipo='link' THEN dado END url FROM arquivos WHERE cliente=? AND tipo NOT IN ('logo','entrega') ORDER BY criado DESC,id").bind(id),
     x.db.prepare('SELECT ciclo,novo,valor,criado FROM pagamentos WHERE cliente=? ORDER BY id DESC LIMIT 6').bind(id)]);
   return { ...await lista(x), id, entregas: e.results, mat: a.results, pagos: p.results };
 }
 const mais1 = (d, dia) => { const [a, m] = d.split('-').map(Number), u = new Date(Date.UTC(a, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(a, m, Math.min(dia, u))).toISOString().slice(0, 10); };
-async function some(x, l) { if (x.env.ARQ) for (const a of l) if (a.tipo === 'video' || a.guardado) await x.env.ARQ.delete(a.id); }
+async function some(x, l) { if (x.env.ARQ) for (const a of l) if (a.tipo !== 'link' && (a.guardado ?? 1)) await x.env.ARQ.delete(a.id); }
 async function logo(x, id, d) {
   const i = imagem(d, 9e5), k = sorteia(), v = await x.db.prepare('SELECT logo FROM clientes WHERE id=?').bind(id).first();
   await x.db.batch([x.db.prepare("INSERT INTO arquivos (id,cliente,tipo,mime,dado,criado) VALUES (?,?,'logo',?,?,?)").bind(k, id, i.mime, i.dado, Date.now()), x.db.prepare('UPDATE clientes SET logo=? WHERE id=?').bind(k, id), x.db.prepare('DELETE FROM arquivos WHERE id=?').bind(v?.logo ?? '')]);
@@ -65,11 +68,11 @@ const privado = {
   async 'POST sair'(x) { await x.db.prepare('DELETE FROM sessoes WHERE hash=?').bind(x.ses).run(); return json({}, 200, { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` }); },
   async 'POST criar'(x) {
     const d = dados(x.b), p = plano(x.b); if (x.b.logo) imagem(x.b.logo, 9e5);
-    const c = await x.db.prepare('INSERT INTO clientes (nome,wa,insta,cidade,info,videos,preco,vence,dia,criado) VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id').bind(...d, texto(x.b.info, 4000), ...p, Date.now()).first();
+    const c = await x.db.prepare('INSERT INTO clientes (nome,wa,insta,cidade,ramo,info,videos,preco,vence,dia,criado,chave) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id').bind(...d, texto(x.b.info, 4000), ...p, Date.now(), sorteia()).first();
     if (x.b.logo) await logo(x, c.id, x.b.logo);
     return ficha(x, c.id);
   },
-  async 'POST dados'(x) { const c = await cliente(x, x.b.id), d = dados(x.b); if (x.b.logo) imagem(x.b.logo, 9e5); await x.db.prepare('UPDATE clientes SET nome=?,wa=?,insta=?,cidade=? WHERE id=?').bind(...d, c.id).run(); if (x.b.logo) await logo(x, c.id, x.b.logo); return ficha(x, c.id); },
+  async 'POST dados'(x) { const c = await cliente(x, x.b.id), d = dados(x.b); if (x.b.logo) imagem(x.b.logo, 9e5); await x.db.prepare('UPDATE clientes SET nome=?,wa=?,insta=?,cidade=?,ramo=? WHERE id=?').bind(...d, c.id).run(); if (x.b.logo) await logo(x, c.id, x.b.logo); return ficha(x, c.id); },
   async 'POST info'(x) { const c = await cliente(x, x.b.id); await x.db.prepare('UPDATE clientes SET info=? WHERE id=?').bind(texto(x.b.info, 4000), c.id).run(); return ficha(x, c.id); },
   async 'POST plano'(x) {
     const c = await cliente(x, x.b.id), [v, p, vence, dia] = plano(x.b);
@@ -77,8 +80,46 @@ const privado = {
     await x.db.batch([x.db.prepare('UPDATE clientes SET videos=?,preco=?,vence=?,dia=? WHERE id=?').bind(v, p, vence, vence === c.vence ? c.dia : dia, c.id), x.db.prepare('UPDATE entregas SET ciclo=? WHERE cliente=? AND ciclo=?').bind(vence, c.id, c.vence)]);
     return ficha(x, c.id);
   },
-  async 'POST entregar'(x) { const c = await cliente(x, x.b.id); await x.db.prepare('INSERT INTO entregas (cliente,ciclo,nome,criado) VALUES (?,?,?,?)').bind(c.id, c.vence, limpo(x.b.nome, 80), Date.now()).run(); return ficha(x, c.id); },
-  async 'POST tirar-entrega'(x) { const c = await cliente(x, x.b.id); await x.db.prepare('DELETE FROM entregas WHERE id=? AND cliente=? AND ciclo=?').bind(Number(x.b.entrega) || 0, c.id, c.vence).run(); return ficha(x, c.id); },
+  /* Manda um vídeo novo ou muda um que já foi. Vídeo trocado volta para o cliente aprovar. */
+  async 'POST entregar'(x) {
+    const c = await cliente(x, x.b.id), nome = limpo(x.b.nome, 80), leg = texto(x.b.legenda, 3000);
+    const v = x.b.entrega ? await x.db.prepare('SELECT * FROM entregas WHERE id=? AND cliente=?').bind(Number(x.b.entrega) || 0, c.id).first() : null;
+    if (x.b.entrega && !v) throw new Erro('Vídeo não encontrado.', 404);
+    let arq = null, url = null;
+    if (x.b.arquivo) { arq = (await x.db.prepare("SELECT id FROM arquivos WHERE id=? AND cliente=? AND tipo='entrega'").bind(String(x.b.arquivo), c.id).first())?.id; if (!arq) throw new Erro('O vídeo não chegou inteiro. Envie de novo.'); }
+    else if (x.b.url) url = endereco(x.b.url).href;
+    if (!arq && !url) { if (!v) throw new Erro('Escolha o vídeo ou cole o link dele.'); arq = v.arquivo; url = v.url; }
+    if (!v) { await x.db.prepare('INSERT INTO entregas (cliente,ciclo,nome,criado,legenda,arquivo,url) VALUES (?,?,?,?,?,?,?)').bind(c.id, c.vence, nome, Date.now(), leg, arq, url).run(); return ficha(x, c.id); }
+    const outro = arq !== v.arquivo || url !== v.url, volta = outro || v.estado === 'ajuste';
+    await x.db.prepare('UPDATE entregas SET nome=?,legenda=?,arquivo=?,url=?,estado=?,pedido=? WHERE id=?').bind(nome, leg, arq, url, volta ? 'novo' : v.estado, volta ? '' : v.pedido, v.id).run();
+    if (v.arquivo && v.arquivo !== arq) await tiraArq(x, v.arquivo);
+    return ficha(x, c.id);
+  },
+  async 'POST tirar-entrega'(x) {
+    const c = await cliente(x, x.b.id), v = await x.db.prepare('DELETE FROM entregas WHERE id=? AND cliente=? RETURNING arquivo').bind(Number(x.b.entrega) || 0, c.id).first();
+    if (v?.arquivo) await tiraArq(x, v.arquivo); return ficha(x, c.id);
+  },
+  'GET pix': async x => ({ pix: await lePix(x) }),
+  async 'POST pix'(x) { const p = confere(x.b); await x.db.prepare("INSERT INTO ajustes VALUES ('pix',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(p)).run(); return { pix: p }; },
+  /* Vídeo sobe em partes: passa do limite de 100 MB e, se a internet cair, repete só o pedaço. */
+  async 'POST video-inicio'(x) {
+    if (!x.env.ARQ) throw new Erro('O envio de vídeo ainda não foi ligado. Cole o link dele.', 503);
+    const c = await cliente(x, x.b.id), tipo = x.b.tipo === 'entrega' ? 'entrega' : 'video', mime = String(x.b.mime ?? ''), n = Number(x.b.tam);
+    if (!/^video\/[a-z0-9.+-]{1,40}$/.test(mime) || tipo === 'entrega' && !/\/(mp4|quicktime|webm)$/.test(mime)) throw new Erro('Esse formato não serve. Mande o vídeo em MP4.');
+    if (!(n > 0 && n <= VIDEO)) throw new Erro('O vídeo pode ter até 1 GB. Se for maior, cole o link dele.', 413);
+    const velho = Date.now() - 864e5, { results: solto } = await x.db.prepare("SELECT id FROM arquivos WHERE cliente=? AND tipo='entrega' AND criado<? AND id NOT IN (SELECT arquivo FROM entregas WHERE arquivo IS NOT NULL)").bind(c.id, velho).all();
+    for (const a of solto) await tiraArq(x, a.id);
+    const k = sorteia(), m = await x.env.ARQ.createMultipartUpload(k, { httpMetadata: { contentType: mime } });
+    await x.db.batch([x.db.prepare('DELETE FROM envios WHERE criado<?').bind(velho), x.db.prepare('INSERT INTO envios VALUES (?,?,?,?,?,?,?)').bind(k, c.id, tipo, m.uploadId, limpo(x.b.nome, 80), mime, Date.now())]);
+    return { k, parte: PARTE };
+  },
+  async 'POST video-fim'(x) {
+    const e = await envio(x, x.b.k), p = Array.isArray(x.b.partes) ? x.b.partes.map((t, i) => ({ partNumber: i + 1, etag: String(t) })) : [];
+    let o; try { o = await x.env.ARQ.resumeMultipartUpload(e.id, e.up).complete(p); } catch { throw new Erro('O vídeo não chegou inteiro. Envie de novo.'); }
+    if (o.size > VIDEO) { await x.env.ARQ.delete(e.id); throw new Erro('O vídeo pode ter até 1 GB.', 413); }
+    await x.db.batch([x.db.prepare('INSERT INTO arquivos (id,cliente,tipo,nome,mime,criado) VALUES (?,?,?,?,?,?)').bind(e.id, e.cliente, e.tipo, e.nome, e.mime, Date.now()), x.db.prepare('DELETE FROM envios WHERE id=?').bind(e.id)]);
+    return { arquivo: e.id };
+  },
   /* Recebeu: começa o mês novo. O que faltou entregar pode somar no próximo. */
   async 'POST recebi'(x) {
     const c = await cliente(x, x.b.id); if (x.b.vence !== c.vence) throw new Erro('Esse pagamento já foi marcado.', 409);
@@ -102,22 +143,44 @@ const privado = {
     return { id: k };
   },
   async 'POST link'(x) {
-    const c = await cliente(x, x.b.id); let u; try { u = new URL(String(x.b.url ?? '').trim()); } catch {}
-    if (!u || !/^https?:$/.test(u.protocol) || u.href.length > 1500) throw new Erro('Cole o link inteiro, começando com https://');
+    const c = await cliente(x, x.b.id), u = endereco(x.b.url);
     await x.db.prepare("INSERT INTO arquivos (id,cliente,tipo,nome,dado,criado) VALUES (?,?,'link',?,?,?)").bind(sorteia(), c.id, limpo(x.b.nome, 80) || u.hostname.replace(/^www\./, ''), u.href, Date.now()).run();
     return ficha(x, c.id);
   },
   async 'POST tirar-material'(x) {
-    const c = await cliente(x, x.b.id), a = await x.db.prepare("SELECT id,tipo,dado IS NULL guardado FROM arquivos WHERE id=? AND cliente=? AND tipo<>'logo'").bind(String(x.b.arquivo ?? ''), c.id).first();
+    const c = await cliente(x, x.b.id), a = await x.db.prepare("SELECT id,tipo,dado IS NULL guardado FROM arquivos WHERE id=? AND cliente=? AND tipo NOT IN ('logo','entrega')").bind(String(x.b.arquivo ?? ''), c.id).first();
     if (a) { await some(x, [a]); await x.db.prepare('DELETE FROM arquivos WHERE id=?').bind(a.id).run(); } return ficha(x, c.id);
   },
   async 'POST apagar'(x) {
     const c = await cliente(x, x.b.id); if (limpo(x.b.nome, 60).toLowerCase() !== c.nome.toLowerCase()) throw new Erro('Escreva o nome igual está no cadastro.');
     await some(x, (await x.db.prepare('SELECT id,tipo,dado IS NULL guardado FROM arquivos WHERE cliente=?').bind(c.id).all()).results);
-    await x.db.batch([...['arquivos', 'entregas', 'pagamentos'].map(t => x.db.prepare(`DELETE FROM ${t} WHERE cliente=?`).bind(c.id)), x.db.prepare('DELETE FROM clientes WHERE id=?').bind(c.id)]);
+    await x.db.batch([...['arquivos', 'entregas', 'pagamentos', 'envios'].map(t => x.db.prepare(`DELETE FROM ${t} WHERE cliente=?`).bind(c.id)), x.db.prepare('DELETE FROM clientes WHERE id=?').bind(c.id)]);
     return lista(x);
   }
 };
+const tiraArq = async (x, id) => { if (x.env.ARQ) await x.env.ARQ.delete(id); await x.db.prepare("DELETE FROM arquivos WHERE id=? AND tipo='entrega'").bind(id).run(); };
+const envio = async (x, k) => { const e = x.env.ARQ && await x.db.prepare('SELECT * FROM envios WHERE id=?').bind(String(k ?? '')).first(); if (!e) throw new Erro('Esse envio venceu. Comece de novo.', 404); return e; };
+async function parte(x) {
+  const e = await envio(x, x.url.searchParams.get('k')), n = Number(x.url.searchParams.get('n')), d = await x.req.arrayBuffer();
+  if (!Number.isInteger(n) || n < 1 || n > VIDEO / PARTE + 1 || !d.byteLength || d.byteLength > PARTE) throw new Erro('Pedido inválido.');
+  return { etag: (await x.env.ARQ.resumeMultipartUpload(e.id, e.up).uploadPart(n, d)).etag };
+}
+
+/* ---------- área do cliente: entra só com o link dele, vê só o que é dele ---------- */
+async function area(x, cam) {
+  const c = /^[0-9a-f]{32}$/.test(cam[1] || '') && await x.db.prepare('SELECT * FROM clientes WHERE chave=?').bind(cam[1]).first(); if (!c) throw new Erro('Este link não funciona mais. Peça um novo.', 404);
+  if (x.req.method === 'GET' && cam[2] === 'arquivo') {
+    if (cam[3] !== c.logo && !await x.db.prepare('SELECT 1 FROM entregas WHERE cliente=? AND arquivo=?').bind(c.id, cam[3] ?? '').first()) throw new Erro('Arquivo não encontrado.', 404);
+    return arquivo(x, cam[3]);
+  }
+  if (x.req.method === 'POST' && (cam[2] === 'aprovar' || cam[2] === 'ajuste')) {
+    await limite(x.db, 'cli-' + c.id, 60, 3600); const ped = cam[2] === 'ajuste' ? texto(x.b.pedido, 1000) : '';
+    if (cam[2] === 'ajuste' && ped.length < 3) throw new Erro('Escreva o que você quer mudar.');
+    const u = await x.db.prepare('UPDATE entregas SET estado=?,pedido=? WHERE id=? AND cliente=?').bind(ped ? 'ajuste' : 'aprovado', ped, Number(x.b.video) || 0, c.id).run(); if (!u.meta.changes) throw new Erro('Este vídeo não está mais aqui.', 404);
+  } else if (x.req.method !== 'GET' || cam.length !== 2) throw new Erro('Não encontrado.', 404);
+  const { results: v } = await x.db.prepare('SELECT id,nome,legenda,arquivo,url,estado,pedido,criado FROM entregas WHERE cliente=? AND (arquivo IS NOT NULL OR url IS NOT NULL) ORDER BY id DESC LIMIT 300').bind(c.id).all(), p = c.ativa && c.preco > 0 && await lePix(x);
+  return { nome: c.nome, logo: c.logo, hoje: hoje(), videos: v, pix: p ? { codigo: codigo(p, c.preco), valor: c.preco, vence: c.vence, nome: p.nome } : null };
+}
 async function arquivo(x, id, mini) {
   const a = /^[0-9a-f]{32}$/.test(id) && await x.db.prepare(`SELECT tipo,nome,mime,${mini ? 'mini' : 'dado'} d FROM arquivos WHERE id=? AND tipo<>'link'`).bind(id).first(); if (!a) return json({ erro: 'Arquivo não encontrado.' }, 404);
   const h = { 'content-type': a.mime, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' };
@@ -128,28 +191,20 @@ async function arquivo(x, id, mini) {
   h['accept-ranges'] = 'bytes'; const r = x.req.headers.has('range') && o.range; if (r) { const i = r.offset ?? o.size - r.suffix, n = r.length ?? o.size - i; h['content-range'] = `bytes ${i}-${i + n - 1}/${o.size}`; }
   return new Response(o.body, { status: r ? 206 : 200, headers: h });
 }
-async function video(x) {
-  if (!x.env.ARQ) throw new Erro('O envio de vídeo ainda não foi ligado. Cole o link dele.', 503);
-  const c = await cliente(x, Number(x.url.searchParams.get('id'))), mime = (x.req.headers.get('content-type') || '').split(';')[0], n = Number(x.req.headers.get('content-length'));
-  if (!/^video\/(mp4|quicktime|webm)$/.test(mime)) throw new Erro('Esse formato de vídeo não serve. Mande em MP4.');
-  if (!n || n > VIDEO) throw new Erro('O vídeo pode ter até 95 MB. Se for maior, cole o link dele.', 413);
-  const k = sorteia(); await x.env.ARQ.put(k, x.req.body, { httpMetadata: { contentType: mime } });
-  await x.db.prepare("INSERT INTO arquivos (id,cliente,tipo,nome,mime,criado) VALUES (?,?,'video',?,?,?)").bind(k, c.id, limpo(x.url.searchParams.get('nome'), 80), mime, Date.now()).run(); return { id: k };
-}
-
 export async function onRequest({ request: req, env, params }) {
   const url = new URL(req.url), cam = [].concat(params.path || []), rota = req.method + ' ' + cam.join('/');
   try {
     const x = { req, env, url, db: env.DB, b: {}, ip: (await sha('ip' + (req.headers.get('cf-connecting-ip') || ''))).slice(0, 24) };
     const arq = req.method === 'GET' && (cam[0] === 'arquivo' || cam[0] === 'mini') && cam.length === 2, pub = Object.hasOwn(publico, rota);
     if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) throw new Erro('Origem inválida.', 403);
+    if (cam[0] === 'c') { if (req.method === 'POST') x.b = await req.json().catch(() => null) || {}; const r = await area(x, cam); return r instanceof Response ? r : json(r); }
     if (!pub) {
       const t = (req.headers.get('cookie') || '').match(new RegExp('(?:^|; )' + COOKIE + '=([0-9a-f]{64})'))?.[1], h = t && await sha(t);
       if (!h || !await env.DB.prepare('SELECT 1 FROM sessoes WHERE hash=? AND expira>?').bind(h, Date.now()).first()) return json({ erro: 'Entre com a sua senha.', sair: 1 }, 401);
       x.ses = h;
     }
     if (arq) return await arquivo(x, cam[1], cam[0] === 'mini');
-    if (rota === 'POST video') return json(await video(x));
+    if (rota === 'POST video-parte') return json(await parte(x));
     if (!pub && !Object.hasOwn(privado, rota)) return json({ erro: 'Não encontrado.' }, 404);
     if (req.method === 'POST') { x.b = await req.json().catch(() => null); if (!x.b || typeof x.b !== 'object') throw new Erro('Pedido inválido.'); }
     const r = await (pub ? publico : privado)[rota](x);
