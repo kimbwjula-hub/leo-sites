@@ -1,7 +1,7 @@
 /* Motor dos vídeos. Junta, no aparelho da pessoa, o vídeo neutro com a marca dela:
    imagem = base + cor1 x mapa1 + cor2 x mapa2 + cor da fala x mapa3, com a logo e o contato por cima. */
 import { desenhaArte } from './capa.js';
-import { camada02 } from './conta02.js';
+import { camada02, peca, poeSelo } from './conta02.js';
 import { limpaLogo, vesteLogo, caibaLogo, ESTILO } from './logo.js';
 export { ESTILO };
 const W = 1080, H = 1920, FPS = 30;
@@ -80,21 +80,26 @@ export async function preparaMarca(m) {
 const dagua = (x, s) => { if (!s) return; x.save(); x.translate(W / 2, 1010); x.rotate(-.36); x.font = fonte('Black', 150); x.textAlign = 'center'; x.textBaseline = 'middle'; x.globalAlpha = .2; x.fillStyle = '#fff'; x.fillText(s, 0, 0); x.restore(); }, CONTAS = { faixa, contr, fone };
 export function camada(p, mo) {
   if (mo.cena === '02') return camada02(p, CONTAS, x => dagua(x, p.selo));
-  const { noVideo, estilo, li, esc, bri, B, topo, cg } = p, bx = bri.getContext('2d'), peq = mo.logo.map(g => ({ ...g, c: caibaLogo(noVideo, g.w, g.h, estilo.tam) })), ativa = t => !!p.selo || t >= mo.final || peq.some(g => t >= g.t[0] && t <= g.t[1]);
+  const { noVideo, estilo, li, esc, bri, B, cg } = p, mov = mo.mov?.length > 1 && mo.mov; let { topo } = p; const bx = bri.getContext('2d'), peq = (mov ? [] : mo.logo).map(g => ({ ...g, c: caibaLogo(noVideo, g.w, g.h, estilo.tam) })), ativa = t => !!p.selo || !!mov || t >= mo.final || peq.some(g => t >= g.t[0] && t <= g.t[1]);
   const miuda = (x, g, al, dy) => { x.save(); x.globalAlpha = al; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 28; x.shadowOffsetY = 6; x.drawImage(g.c, g.cx - g.c.width / 2, g.cy - g.c.height / 2 + dy); x.restore(); };
+  /* movimento que veio no ZIP: uma linha por ponto do caminho, [t, cx, cy, w, h, centrada, gira_z, gira_y, gira_x, opacidade] */
+  const noPonto = T => { let a = 0, b = mov.length - 1; while (b - a > 1) { const m = a + b >> 1; mov[m][0] <= T ? a = m : b = m; } const p0 = mov[a], p1 = mov[b], k = lim((T - p0[0]) / Math.max(1e-3, p1[0] - p0[0])), r = p0.map((v, i) => v + (p1[i] - v) * k), e = Math.min(r[3] / noVideo.nucleo.w, r[4] / noVideo.nucleo.h) * estilo.tam / 100, lw = noVideo.nucleo.w * e; return { e, x: r[1] + (1 - r[5]) * (lw - r[3]) / 2, y: r[2], z: r[6], gy: r[7], gx: r[8], al: r[9], h: noVideo.nucleo.h * e }; };
+  if (mov) { const u = noPonto(mov.at(-1)[0]), alt = B.length ? B.at(-1).y + B.at(-1).c.height - B[0].y : 0; if (B.length) topo = Math.min(u.y + u.h / 2 + 56, 1600 - alt) - B[0].y; }
   function desenha(x, T, capa) { // x em 1080x1920
     x.clearRect(0, 0, W, H);
+    if (mov) { const u = noPonto(Math.max(0, T)), S = p.peca ||= peca(noVideo); if (u.al > .01) { x.save(); x.globalAlpha = lim(u.al); poeSelo(x, S, u.x, u.y, S.area * u.e, u.z, u.gy, u.gx, .35); x.restore(); } }
     for (const g of peq) { const [a, b] = g.t; if (T < a || T > b) continue; miuda(x, g, capa ? 1 : lim((T - a) / .3) * lim((b - T) / .25), capa ? 0 : 34 * (1 - lim((T - a) / .45)) ** 3 - 5 * (T - a)); }
     const t = T - mo.final; if (t >= 0) {
       const u = t - .45, on = capa ? 1 : u < 0 ? 0 : u < .05 ? .75 : u < .12 ? .12 : u < .18 ? .95 : u < .25 ? .35 : Math.min(1, .55 + (u - .25) * 2.4), z = .94 + .06 * ss((t - .1) / 1.2) + .006 * t, cy = topo + li.height / 2;
-      if (t > .12) {
+      if (t > .12 && !mov) {
         const b = (.34 + .5 * Math.exp(-Math.max(0, u - .25) * 3.2) + .05 * Math.sin(t * 3)) * on;
         if (b > .01) { x.save(); x.translate(W / 2, cy); x.scale((li.width + 520) / 2, (li.height + 460) / 2); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [q, v] of [[0, .78], [.35, .68], [.6, .38], [.8, .13], [1, 0]]) g.addColorStop(q, `rgba(${cg},${v * Math.min(1, b)})`); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore(); }
         const w = li.width * z, h = li.height * z, X = (W - w) / 2, Y = cy - h / 2; x.drawImage(esc, X, Y, w, h); let fim = li;
         if (t > .95 && t < 1.9) { bx.setTransform(1, 0, 0, 1, 0, 0); bx.globalCompositeOperation = 'copy'; bx.drawImage(li, 0, 0); bx.globalCompositeOperation = 'source-atop'; const q = -200 + (t - .95) / .85 * (li.width + li.height * .45 + 400), g = bx.createLinearGradient(q - 120, 0, q + 120, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); bx.setTransform(1, 0, -.45, 1, 0, 0); bx.fillStyle = g; bx.fillRect(-400, 0, li.width + li.height + 800, li.height); bx.setTransform(1, 0, 0, 1, 0, 0); fim = bri; }
         x.globalAlpha = on; x.drawImage(fim, X, Y, w, h); x.globalAlpha = 1;
       }
-      B.forEach((q, k) => { const e = ss((t - .95 - k * .14) / .4); if (e <= 0) return; const s = q.c.width !== W && t > 2.1 ? 1 + .035 * Math.max(0, Math.sin((t - 2.1) * 4.2)) : 1, w = q.c.width * s, h = q.c.height * s; x.globalAlpha = e; x.drawImage(q.c, (W - w) / 2, topo + q.y + (1 - e) * 46 - (h - q.c.height) / 2, w, h); x.globalAlpha = 1; });
+      if (mov) { x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 20; }
+      B.forEach((q, k) => { const e = ss((t - .95 - k * .14) / .4); if (e <= 0) return; const s = q.c.width !== W && t > 2.1 ? 1 + .035 * Math.max(0, Math.sin((t - 2.1) * 4.2)) : 1, w = q.c.width * s, h = q.c.height * s; x.globalAlpha = e; x.drawImage(q.c, (W - w) / 2, topo + q.y + (1 - e) * 46 - (h - q.c.height) / 2, w, h); x.globalAlpha = 1; }); if (mov) x.restore();
     }
     if (!capa) dagua(x, p.selo);
   }

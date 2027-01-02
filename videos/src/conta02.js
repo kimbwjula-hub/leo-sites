@@ -26,8 +26,10 @@ function fazSelo(L, o1, u) {
   x.fillStyle = rgb(pap); x.fillRect(0, 0, w, h); const g = sorte(3), ru = tela(w / 2, h / 2), rx = ru.getContext('2d'), im = rx.createImageData(ru.width, ru.height); for (let i = 0; i < im.data.length; i += 4) { const v = (g() + g() - 1) * 2; im.data[i] = im.data[i + 1] = im.data[i + 2] = v > 0 ? 255 : 0; im.data[i + 3] = Math.abs(v) * 5; } rx.putImageData(im, 0, 0); x.drawImage(ru, 0, 0, w, h);
   x.strokeStyle = rgb(ESC ? u.faixa(o1, .25, .6) : u.faixa(o1, .03, .22)); x.lineWidth = 5; x.strokeRect(40.5, 40.5, w - 80, h - 80); x.imageSmoothingQuality = 'high'; x.drawImage(L, (w - lw) / 2, (h - lh) / 2, lw, lh);
   x.globalCompositeOperation = 'destination-out'; const R = p * .46, furo = (a, b) => { x.beginPath(); x.arc(a, b, R, 0, 7); x.fill(); }; for (let i = 0; i <= nx; i++) { furo(i * w / nx, 0); furo(i * w / nx, h); } for (let i = 0; i <= ny; i++) { furo(0, i * h / ny); furo(w, i * h / ny); }
-  const N = [1, 2, 3, 4, 6].map(k => { if (k === 1) return [1, c]; const q = tela(c.width / k, c.height / k), y = q.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, q.width, q.height); return [k, q]; }); return { N, w: c.width, h: c.height, area: (c.width * c.height) ** .5, pap };
+  return { ...peca(c), pap };
 }
+/* qualquer imagem pronta para voar e girar */
+export function peca(c) { const N = [1, 2, 3, 4, 6].map(k => { if (k === 1) return [1, c]; const q = tela(c.width / k, c.height / k), y = q.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, q.width, q.height); return [k, q]; }); return { N, w: c.width, h: c.height, area: (c.width * c.height) ** .5 }; }
 /* uma placa de vídeo só para virar o selo em 3D, com a perspectiva certa */
 let G; function placa() {
   if (G && !G.gl.isContextLost()) return G; const cv = tela(8, 8), gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); if (!gl) throw new Error('sem placa para o selo'); const sh = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); return q; }, p = gl.createProgram();
