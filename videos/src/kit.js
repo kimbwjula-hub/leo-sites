@@ -1,0 +1,17 @@
+/* Junta as imagens da capa que vêm no ZIP num pacote só, em dois tamanhos: o da tela e o de baixar. */
+const W = 1080, H = 1920, tela = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+/* lê o PNG direto: pelo navegador, as partes quase transparentes perderiam a cor */
+async function lePng(b) {
+  const u = new Uint8Array(await b.arrayBuffer()), d = new DataView(u.buffer); if (d.getUint32(0) !== 0x89504e47 || d.getUint8(24) !== 8 || d.getUint8(25) !== 6 || d.getUint8(28)) return null; const w = d.getUint32(16), h = d.getUint32(20), P = []; for (let i = 8; i < u.length;) { const n = d.getUint32(i); if (d.getUint32(i + 4) === 0x49444154) P.push(u.subarray(i + 8, i + 8 + n)); i += 12 + n; }
+  const r = new Uint8Array(await new Response(new Blob(P).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), o = new Uint8ClampedArray(w * h * 4), L = w * 4;
+  for (let y = 0; y < h; y++) { const f = r[y * (L + 1)], a = y * (L + 1) + 1, q = y * L; for (let i = 0; i < L; i++) { const e = i > 3 ? o[q + i - 4] : 0, c = y ? o[q + i - L] : 0, k = i > 3 && y ? o[q + i - L - 4] : 0; let s = 0; if (f === 1) s = e; else if (f === 2) s = c; else if (f === 3) s = e + c >> 1; else if (f === 4) { const p = e + c - k, x = Math.abs(p - e), z = Math.abs(p - c), v = Math.abs(p - k); s = x <= z && x <= v ? e : z <= v ? c : k; } o[q + i] = r[a + i] + s & 255; } } return new ImageData(o, w, h);
+}
+const guarda = (c, ql) => new Promise((ok, no) => c.toBlob(b => b?.type === 'image/webp' ? ok(b) : c.toBlob(j => j ? ok(j) : no(new Error('capa')), 'image/jpeg', ql), 'image/webp', ql));
+/* a: {fundo, frente, cor, ceu}, cada um um arquivo. Devolve {arte, arteg} */
+export async function fazKit(a) {
+  const c = tela(W * 3, H * 2), x = c.getContext('2d', { willReadFrequently: true }), abre = async (b, nome) => { const i = await createImageBitmap(b).catch(() => null); if (!i) throw new Error(`A ${nome} do ZIP não abriu.`); if (Math.abs(i.height / i.width - H / W) > .01) throw new Error(`A ${nome} está em ${i.width}x${i.height}. Ela precisa ter 1080x1920.`); return i; };
+  const poe = (i, n) => x.drawImage(i, n % 3 * W, (n / 3 | 0) * H, W, H), cinza = (d, k, n) => { const o = new ImageData(W, H); for (let i = 0; i < d.length; i += 4) { o.data[i] = o.data[i + 1] = o.data[i + 2] = d[i + k]; o.data[i + 3] = 255; } x.putImageData(o, n % 3 * W, (n / 3 | 0) * H); };
+  const [fu, fi, co] = await Promise.all([abre(a.fundo, 'capa_fundo.jpg'), abre(a.frente, 'capa_frente.png'), abre(a.cor, 'capa_cor.png')]); poe(fu, 0); let f = await lePng(a.frente).catch(() => null); const t = tela(W, H), y = t.getContext('2d', { willReadFrequently: true }); if (!f || f.width !== W || f.height !== H) { y.drawImage(fi, 0, 0, W, H); f = y.getImageData(0, 0, W, H); }
+  cinza(f.data, 3, 2); for (let i = 3; i < f.data.length; i += 4) f.data[i] = 255; x.putImageData(f, W, 0); y.clearRect(0, 0, W, H); y.drawImage(co, 0, 0, W, H); const d = y.getImageData(0, 0, W, H).data; cinza(d, 0, 3); cinza(d, 1, 4); if (a.ceu) poe(await abre(a.ceu, 'capa_ceu.png'), 5); else { x.fillStyle = '#fff'; x.fillRect(W * 2, H, W, H); }
+  const m = tela(W * 1.5, H), z = m.getContext('2d'); z.imageSmoothingQuality = 'high'; for (let n = 0; n < 6; n++) { const X = n % 3, Y = n / 3 | 0; z.drawImage(c, X * W, Y * H, W, H, X * W / 2, Y * H / 2, W / 2, H / 2); } return { arte: await guarda(m, .88), arteg: await guarda(c, .9) };
+}

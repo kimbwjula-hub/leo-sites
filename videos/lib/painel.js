@@ -6,7 +6,7 @@ import { confere } from './pix.js';
 import { dadosMarca } from './app.js';
 import { poeLogo } from './arquivos.js';
 import { chaves, enderecoOk, avisa } from './avisos.js';
-import { imgAbas, leModelo, enderecos, paraTela, semeia, espaco, escolheBanco, poePedaco, quePedacos, apagaPedacos, ARQS, FECHADOS, PEDACO } from './modelos.js';
+import { imgAbas, leModelo, enderecos, paraTela, semeia, espaco, escolheBanco, poePedaco, quePedacos, apagaPedacos, ARQS, ARTE, FECHADOS, PEDACO } from './modelos.js';
 const VIDEO = 1e9, PARTE = 8 * 1048576, uns = l => l.map(r => r.results);
 const COL = 'c.id,c.nome,c.wa,c.insta,c.cidade,c.logo,c.videos,c.preco,c.vence,c.dia,c.sobra,c.ativa,c.criado,c.chave,c.prontos,c.plano,c.teste,c.liberado,c.codigo,c.cor1,c.cor2,c.frase,c.pagou,c.pagador,c.negou,c.quer,c.sai,c.excluir,c.esqueceu,c.cobrado,c.visto,c.origem';
 const leC = async (x, id) => { const c = Number.isInteger(id) && await x.db.prepare('SELECT * FROM clientes WHERE id=?').bind(id).first(); if (!c) throw new Erro('Cliente não encontrado.', 404); return c; };
@@ -41,7 +41,7 @@ const conferePainel = async (x, s) => { await limite(x.db, 'cf-' + x.ip, 8, 900)
 const ids = l => Array.isArray(l) ? l.slice(0, 500) : [];
 function info(i) { // dados do modelo, vindos do estúdio
   const n = (v, a, b) => { v = Number(v); if (!(v >= a && v <= b)) throw new Erro('Os dados deste vídeo vieram errados. Suba o ZIP de novo.'); return v; }, total = n(i?.total, 1, 300), final = n(i.final, 0, total);
-  return { total, final, quadros: n(i.quadros, 30, 9000), capa: n(i.capa ?? 1.7, 0, total), bytes: n(i.bytes, 1, 4e8), tams: Object.fromEntries(['previa', 'base', 'mapas', 'audio'].map(k => [k, Number(i.tams?.[k]) || 0])), logo: ids(i.logo).slice(0, 20).map(g => ({ t: [n(g.t?.[0], 0, total), n(g.t?.[1], 0, total)], cx: n(g.cx, 0, 1080), cy: n(g.cy, 0, 1920), w: n(g.w, 20, 1080), h: n(g.h, 20, 1920) })) };
+  return { total, final, quadros: n(i.quadros, 30, 9000), capa: n(i.capa ?? 1.7, 0, total), bytes: n(i.bytes, 1, 4e8), tams: Object.fromEntries(['previa', 'base', 'mapas', 'audio', ...ARTE].map(k => [k, Number(i.tams?.[k]) || 0])), logo: ids(i.logo).slice(0, 20).map(g => ({ t: [n(g.t?.[0], 0, total), n(g.t?.[1], 0, total)], cx: n(g.cx, 0, 1080), cy: n(g.cy, 0, 1920), w: n(g.w, 20, 1080), h: n(g.h, 20, 1920) })) };
 }
 /* quem presta o serviço: aparece nos termos */
 function dono(d) { const r = { nome: limpo(d?.nome, 80), doc: limpo(d?.doc, 20), cidade: limpo(d?.cidade, 60), email: limpo(d?.email, 80).toLowerCase() }, n = r.doc.replace(/\D/g, ''); if (r.doc && n.length !== 11 && n.length !== 14) throw new Erro('Confira o CPF ou o CNPJ.'); if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) throw new Erro('Confira o e-mail.'); return r; }
@@ -140,9 +140,14 @@ export const painel = {
   'GET modelo-partes': async x => { const m = await leModelo(x, x.url.searchParams.get('id')); if (m.estado !== 'subindo') throw new Erro('Esse vídeo já foi enviado inteiro.', 409); return { tem: (await quePedacos(x, m)).map(p => p.arq + '.' + p.n), tams: JSON.parse(m.info).tams || {}, pedaco: PEDACO }; },
   /* confere se chegou tudo antes de pôr no ar */
   async 'POST modelo-pronto'(x) {
-    const m = await leModelo(x, x.b.id), p = await quePedacos(x, m), a = {}; for (const k of ARQS) { const n = inteiro(x.b.arq?.[k], 1, 400, 'Faltou um pedaço do vídeo. Continue o envio.'); for (let i = 0; i < n; i++) if (!p.some(q => q.arq === k && q.n === i)) throw new Erro('Faltou um pedaço do vídeo. Continue o envio.', 409); a[k] = n; }
+    const m = await leModelo(x, x.b.id), p = await quePedacos(x, m), a = {}; for (const k of [...ARQS, ...ARTE.filter(k => x.b.arq?.[k])]) { const n = inteiro(x.b.arq?.[k], 1, 400, 'Faltou um pedaço do vídeo. Continue o envio.'); for (let i = 0; i < n; i++) if (!p.some(q => q.arq === k && q.n === i)) throw new Erro('Faltou um pedaço do vídeo. Continue o envio.', 409); a[k] = n; }
     const no = !!x.b.publicar, i = JSON.parse(m.info), c = Number(x.b.capa); if (c >= 0 && c <= i.total) i.capa = c; await x.db.prepare('UPDATE modelos SET arq=?,info=?,estado=?,saiu=? WHERE id=?').bind(JSON.stringify(a), JSON.stringify({ ...i, troca: undefined }), no ? 'no_ar' : 'rascunho', no ? Date.now() : null, m.id).run();
     if (i.troca) { const v = await x.db.prepare('SELECT * FROM modelos WHERE id=?').bind(i.troca).first(); if (v) { await trocaArq(x, v, m.id); } } return tudo(x);
+  },
+  /* troca só a capa de um vídeo que já existe */
+  async 'POST modelo-capa'(x) {
+    const m = await leModelo(x, x.b.id); if (m.guarda === 'site' || m.estado === 'subindo') throw new Erro('A capa deste vídeo não muda por aqui.'); const p = await quePedacos(x, m), a = JSON.parse(m.arq); for (const k of ARTE) { const n = inteiro(x.b.arq?.[k], 1, 20, 'A capa não chegou inteira. Tente de novo.'); for (let i = 0; i < n; i++) if (!p.some(q => q.arq === k && q.n === i)) throw new Erro('A capa não chegou inteira. Tente de novo.', 409); a[k] = n; }
+    await x.db.prepare('UPDATE modelos SET arq=?,info=? WHERE id=?').bind(JSON.stringify(a), JSON.stringify({ ...JSON.parse(m.info), av: Date.now() }), m.id).run(); return tudo(x);
   },
   async 'POST modelo-salvar'(x) { const m = await leModelo(x, x.b.id), nome = limpo(x.b.nome, 80); if (nome.length < 2) throw new Erro('Escreva o nome do vídeo.'); await x.db.batch([x.db.prepare('UPDATE modelos SET nome=?,legenda=? WHERE id=?').bind(nome, texto(x.b.legenda, 3000), m.id), ...poeAbas(x, m.id, x.b.abas)]); return tudo(x); },
   async 'POST modelo-estado'(x) { const m = await leModelo(x, x.b.id); if (m.estado === 'subindo') throw new Erro('O envio deste vídeo ainda não terminou.'); await x.db.prepare('UPDATE modelos SET estado=?1,saiu=CASE WHEN ?1=\'no_ar\' THEN COALESCE(saiu,?2) ELSE saiu END WHERE id=?3').bind(x.b.no ? 'no_ar' : 'rascunho', Date.now(), m.id).run(); return tudo(x); },
@@ -180,6 +185,6 @@ export const painel = {
 };
 /* pedaços: do modelo, em texto; do vídeo grande, direto */
 export async function pedacoModelo(x) {
-  const q = x.url.searchParams, m = await leModelo(x, q.get('id')), arq = q.get('arq'), n = Number(q.get('n')); if (m.estado !== 'subindo' || !ARQS.includes(arq) || !Number.isInteger(n) || n < 0 || n > 399) throw new Erro('Pedido inválido.'); const d = await x.req.text(); if (!d.length || d.length > PEDACO * 1.34 + 8 || d.length % 4 || !/^[A-Za-z0-9+/]{4}/.test(d.slice(0, 8)) || !/^[A-Za-z0-9+/]*={0,2}$/.test(d.slice(-200))) throw new Erro('Esse pedaço chegou com defeito.'); await poePedaco(x, m, arq, n, d); return { ok: 1 };
+  const q = x.url.searchParams, m = await leModelo(x, q.get('id')), arq = q.get('arq'), n = Number(q.get('n')); const soArte = ARTE.includes(arq); if (!(m.estado === 'subindo' ? soArte || ARQS.includes(arq) : soArte && m.guarda !== 'site') || !Number.isInteger(n) || n < 0 || n > 399) throw new Erro('Pedido inválido.'); const d = await x.req.text(); if (!d.length || d.length > PEDACO * 1.34 + 8 || d.length % 4 || !/^[A-Za-z0-9+/]{4}/.test(d.slice(0, 8)) || !/^[A-Za-z0-9+/]*={0,2}$/.test(d.slice(-200))) throw new Erro('Esse pedaço chegou com defeito.'); await poePedaco(x, m, arq, n, d); return { ok: 1 };
 }
 export async function parteVideo(x) { const e = await envio(x, x.url.searchParams.get('k')), n = Number(x.url.searchParams.get('n')), d = await x.req.arrayBuffer(); if (!Number.isInteger(n) || n < 1 || n > VIDEO / PARTE + 1 || !d.byteLength || d.byteLength > PARTE) throw new Erro('Pedido inválido.'); return { etag: (await x.env.ARQ.resumeMultipartUpload(e.id, e.up).uploadPart(n, d)).etag }; }

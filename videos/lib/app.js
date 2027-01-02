@@ -45,8 +45,8 @@ export const app = {
     return { id, numero: 'NV-' + String(id).padStart(6, '0'), arq: enderecos(m, 'a', FECHADOS, t), texto: m.guarda !== 'site', bytes: JSON.parse(m.info).bytes };
   },
   async 'POST baixei'(x) { const r = await x.db.prepare('UPDATE criacoes SET feito=?,falhou=NULL,senha=NULL,expira=0 WHERE id=? AND cliente=? RETURNING modelo,nome,vezes').bind(Date.now(), Number(x.b.id) || 0, x.cli.cliente).first(); if (r) ev(x, x.cli.cliente, r.vezes > 1 ? 'refez' : 'baixou', r.modelo, r.nome); return inicio(x, 1); },
-  /* toques que só a tela conhece: assistiu, mandou para postar, copiou o texto, olhou os planos */
-  async 'POST ev'(x) { const t = String(x.b.t || ''); if (!['viu', 'postou', 'copiou', 'planos', 'pix'].includes(t)) throw new Erro('Pedido inválido.'); await limite(x.db, 'ev-' + x.cli.cliente, 400, 86400); const m = x.b.m ? await leModelo(x, x.b.m) : null; ev(x, x.cli.cliente, t, m?.id || '', m?.nome || '', 10); return { ok: 1 }; },
+  /* toques que só a tela conhece: assistiu, mandou para postar, copiou o texto, olhou os planos, baixou a capa, a capa não abriu */
+  async 'POST ev'(x) { const t = String(x.b.t || ''); if (!['viu', 'postou', 'copiou', 'planos', 'pix', 'capa', 'capa_erro'].includes(t)) throw new Erro('Pedido inválido.'); await limite(x.db, 'ev-' + x.cli.cliente, 400, 86400); const m = x.b.m ? await leModelo(x, x.b.m) : null; ev(x, x.cli.cliente, t, m?.id || '', m?.nome || '', 10); return { ok: 1 }; },
   /* o aparelho não conseguiu: o dono fica sabendo e pode mandar o vídeo pronto */
   async 'POST falhou'(x) { const r = await x.db.prepare('UPDATE criacoes SET falhou=? WHERE id=? AND cliente=? AND feito IS NULL AND falhou IS NULL RETURNING nome,modelo').bind(limpo(x.b.porque, 120) || 'não terminou', Number(x.b.id) || 0, x.cli.cliente).first(); if (r) { ev(x, x.cli.cliente, 'falhou', r.modelo, r.nome); const c = await leC(x); avisa(x, 'Vídeo não saiu', `${c.nome} não conseguiu baixar "${r.nome}".`, '#c/' + c.id); } return { ok: 1 }; },
   /* só as cores: não precisa de nome nem WhatsApp */

@@ -1,5 +1,6 @@
 /* Motor dos vídeos. Junta, no aparelho da pessoa, o vídeo neutro com a marca dela:
    imagem = base + cor1 x mapa1 + cor2 x mapa2 + cor da fala x mapa3, com a logo e o contato por cima. */
+import { desenhaArte } from './capa.js';
 const W = 1080, H = 1920, FPS = 30;
 const tela = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = k => 1 - (1 - lim(k)) ** 3, larg = i => i.naturalWidth || i.width, alt = i => i.naturalHeight || i.height;
@@ -62,7 +63,7 @@ export async function preparaMarca(m) {
   const esc = tela(li.width, li.height), ex = esc.getContext('2d'); ex.drawImage(li, 0, 0); ex.globalCompositeOperation = 'source-atop'; ex.fillStyle = 'rgba(11,11,12,.9)'; ex.fillRect(0, 0, esc.width, esc.height); const bri = tela(li.width, li.height);
   const B = []; let y = li.height + 46; const poe = (c, a) => { B.push({ c, y }); y += c.height + a; };
   if (m.img) poe(bloco(m.nome, 'Black', 88, 46, 920, 2, '#fff'), 14); if (m.frase) poe(bloco(m.frase, 'Medio', 50, 36, 880, 2, '#e2e7ee'), 44); if (m.zap) poe(botao(fone(m.zap), c1), 34); const ig = m.insta ? '@' + m.insta.replace(/^@|\/$/g, '').split('/').pop() : '', r = [ig, m.cidade].filter(Boolean).join('   •   '); if (r) poe(bloco(r, 'Medio', 44, 30, 920, 2, '#fff'), 0);
-  return { l, ps: some(l, [62, 120, 190]), li, esc, bri, B, topo: Math.max(215, Math.round(790 - y / 2)), cg: faixa(c1, .12, .6).map(Math.round), cores: [c1, c2, c3].flat().map(v => v / 255), selo: m.selo };
+  return { l, ps: some(l, [62, 120, 190]), li, esc, bri, B, topo: Math.max(215, Math.round(790 - y / 2)), daCapa: cabe(l, 900, 520, [[62, 120, 190], [14, 15, 20], [200, 150, 110]].some(f => some(l, f))), cg: faixa(c1, .12, .6).map(Math.round), cores: [c1, c2, c3].flat().map(v => v / 255), selo: m.selo };
 }
 /* junta a marca com um modelo e diz o que desenhar por cima em cada instante */
 export function camada(p, mo) {
@@ -128,16 +129,24 @@ export async function junta(urls, { texto, soma = () => {}, sinal, tipo = 'video
 }
 
 /* ---------- capas da biblioteca: uma placa só para todas ---------- */
-export function fazCapas() {
+/* vídeo com arte de capa usa a arte. O quadro do vídeo só entra se não tiver arte ou se ela falhar; aí avisa em falhou(vídeo, porque) */
+const emFoto = (c, q) => new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('a capa não virou imagem')), 'image/jpeg', q)), abreArte = async (mo, k) => createImageBitmap(await junta(mo.arq[k], { texto: mo.texto, tipo: 'image/webp' })), arteDe = async (mo, k, p) => { const i = await abreArte(mo, k); try { return desenhaArte(i, p); } finally { i.close(); } };
+export const temArte = mo => !!mo.arq.arte?.length;
+/* capa de um pacote que ainda está no aparelho, para conferir antes de publicar */
+export const capaDoPacote = async (b, p) => emFoto(desenhaArte(await createImageBitmap(b), p), .88);
+/* a capa grande, 1080x1920, para baixar */
+export const capaGrande = async (mo, p) => emFoto(await arteDe(mo, mo.arq.arteg?.length ? 'arteg' : 'arte', p), .94);
+export function fazCapas(falhou) {
   let cv, pt, fila = Promise.resolve(), vez = 0, prep; const feitas = new Map(), fontesC = new Map();
   const fonteDe = mo => { if (!fontesC.has(mo.id)) fontesC.set(mo.id, junta(mo.arq.capa, { texto: mo.texto, tipo: 'image/jpeg' }).then(createImageBitmap).catch(e => { fontesC.delete(mo.id); throw e; })); return fontesC.get(mo.id); };
   return {
     marca(p) { prep = p; vez++; for (const u of feitas.values()) u.then(x => URL.revokeObjectURL(x)).catch(() => {}); feitas.clear(); },
     capa(mo) {
-      const k = mo.id + '|' + (mo.v || 0); if (feitas.has(k)) return feitas.get(k); const n = vez, p = fila.then(async () => {
-        const f = await fonteDe(mo); if (n !== vez) throw new DOMException('', 'AbortError'); if (!pt || pt.perdeu()) { cv = tela(540, 960); pt = pintor(cv, 1); } pt.marca(camada(prep, mo)); pt.quadro(mo.capa ?? 1.7, f, null, true);
-        const b = await new Promise((ok, no) => cv.toBlob(x => x ? ok(x) : no(new Error('capa')), 'image/jpeg', .84)); return URL.createObjectURL(b);
-      }); fila = p.catch(() => {}); feitas.set(k, p); p.catch(() => feitas.get(k) === p && feitas.delete(k)); return p;
+      const k = mo.id + '|' + (mo.v || 0) + '|' + (mo.arq.arte?.[0] || ''); if (feitas.has(k)) return feitas.get(k); const n = vez, vale = () => { if (n !== vez) throw new DOMException('', 'AbortError'); }, naFila = f => { const r = fila.then(f); fila = r.catch(() => {}); return r; }, p = (async () => {
+        /* a arte carrega por fora da fila: se uma demorar, as outras capas não esperam */
+        if (temArte(mo)) try { const i = await abreArte(mo, 'arte'); try { return await naFila(async () => { vale(); const b = await emFoto(desenhaArte(i, prep), .88); vale(); return URL.createObjectURL(b); }); } finally { i.close(); } } catch (e) { if (e.name === 'AbortError') throw e; console.error(e); falhou?.(mo, e.message || String(e)); }
+        const f = await fonteDe(mo); return naFila(async () => { vale(); if (!pt || pt.perdeu()) { cv = tela(540, 960); pt = pintor(cv, 1); } pt.marca(camada(prep, mo)); pt.quadro(mo.capa ?? 1.7, f, null, true); return URL.createObjectURL(await emFoto(cv, .84)); });
+      })(); feitas.set(k, p); p.catch(() => feitas.get(k) === p && feitas.delete(k)); return p;
     }
   };
 }
