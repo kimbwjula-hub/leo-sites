@@ -16,6 +16,11 @@ export async function limite(db, k, max, seg, msg = 'Muitas tentativas. Espere a
 }
 /* acertou a senha: esquece os erros, para não trancar quem entra e sai várias vezes */
 export const perdoa = (db, k) => db.prepare('DELETE FROM tentativas WHERE k=?').bind(k).run();
+/* anota o que o cliente fez, sem atrasar a resposta. min: não repete a mesma coisa dentro desses minutos */
+export function ev(x, cliente, tipo, modelo = '', nome = '', min = 0) {
+  const u = x.req.headers.get('user-agent') || '', ap = /iPhone|iPad/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : 'Computador', a = Date.now();
+  x.depois(x.db.prepare('INSERT INTO eventos (cliente,tipo,modelo,nome,ap,criado) SELECT ?1,?2,?3,?4,?5,?6 WHERE NOT EXISTS (SELECT 1 FROM eventos WHERE cliente=?1 AND criado>?7 AND tipo=?2 AND modelo=?3)').bind(cliente, tipo, modelo, nome, ap, a, a - min * 6e4 + (min ? 0 : 1)).run().catch(e => console.error('evento', e.message)));
+}
 export const limpo = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 export const texto = (s, n) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim().slice(0, n);
 export const bytes = d => Uint8Array.from(atob(d), c => c.charCodeAt(0));

@@ -2,11 +2,11 @@
 import { I, diz } from './comum.js';
 let comSom = true; // começa com som. Se o navegador barrar, toca mudo e liga no primeiro toque na tela
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-export function fazPalco(cx, { motor, capa, muda = () => {} }) {
+export function fazPalco(cx, { motor, capa, muda = () => {}, viu }) {
   cx.innerHTML = `<div class="pa" data-e="parado"><img class="ca" alt="" draggable="false"><canvas width="540" height="960" aria-hidden="true"></canvas><button class="tq" aria-label="Tocar o vídeo"><span>${I('toca')}</span></button><i class="cg"></i></div><div class="tl"><input type="range" min="0" max="1000" value="0" step="1" aria-label="Ponto do vídeo"></div>`;
-  const pa = cx.firstChild, img = pa.children[0], cv = pa.children[1], bt = pa.children[2], cg = pa.children[3], li = cx.querySelector('input'); let T, M, prep, mo, vez = 0, mexendo = false, total = 0;
+  const pa = cx.firstChild, img = pa.children[0], cv = pa.children[1], bt = pa.children[2], cg = pa.children[3], li = cx.querySelector('input'); let T, M, prep, mo, vez = 0, visto = 0, mexendo = false, total = 0;
   const estado = e => { if (pa.dataset.e !== e) { pa.dataset.e = e; bt.setAttribute('aria-label', e === 'tocando' ? 'Pausar o vídeo' : 'Tocar o vídeo'); muda(); } }, linha = k => { li.value = k * 1000; li.style.setProperty('--p', k * 100 + '%'); li.setAttribute('aria-valuetext', `${mmss(k * total)} de ${mmss(total)}`); };
-  const passa = s => { if (pa.dataset.e === 'parado' || pa.dataset.e === 'carregando') return; total = s.total; if (!mexendo) linha(s.total ? s.t / s.total : 0); if (!mexendo) estado(s.tocando ? 'tocando' : 'pausado'); };
+  const passa = s => { if (pa.dataset.e === 'parado' || pa.dataset.e === 'carregando') return; total = s.total; if (viu && visto !== vez && s.tocando && s.t > 3) { visto = vez; viu(mo); } if (!mexendo) linha(s.total ? s.t / s.total : 0); if (!mexendo) estado(s.tocando ? 'tocando' : 'pausado'); };
   async function toca() {
     const n = vez; if (T?.modelo === mo && ['pausado', 'tocando'].includes(pa.dataset.e)) return T.tocando ? T.pausa() : T.toca().catch(() => {}); if (pa.dataset.e === 'carregando' || !mo) return; estado('carregando'); cg.style.setProperty('--p', '4%');
     try { M ||= await motor(); if (n !== vez) return; T ||= M.fazTocador(cv, { muda: passa }); T.marca(prep); T.som(comSom); const ok = await T.abre(mo, { avisa: b => cg.style.setProperty('--p', Math.min(96, 4 + b / 4.2e4) + '%') }); if (!ok || n !== vez) return; total = T.video.duration; if (T.video.paused) await T.toca().catch(() => { T.som(comSom = false); muda(); addEventListener('pointerdown', e => { if (!comSom && !e.target.closest?.('[data-s],#sm')) { T?.som(comSom = true); muda(); } }, { once: true, capture: true }); return T.toca().catch(() => {}); }); estado(T.tocando ? 'tocando' : 'pausado'); }

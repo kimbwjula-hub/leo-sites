@@ -1,5 +1,5 @@
 /* Área do cliente. Tudo aqui parte do cliente da sessão: nenhum pedido escolhe de quem são os dados. */
-import { Erro, json, sorteia, sha, igual, hashSenha, hoje, limite, limpo, texto, imagem, zapOk, senhaOk, config, leAjuste, cookie, APP, anota, abreApp, DIA } from './base.js';
+import { Erro, json, sorteia, sha, igual, hashSenha, hoje, limite, limpo, texto, imagem, zapOk, senhaOk, config, leAjuste, cookie, APP, anota, abreApp, DIA, ev } from './base.js';
 import { janela, instante, soma } from './datas.js';
 import { TERMOS } from './publico.js';
 import { situacao, inicioUso, restam, chaveMarca, EXTRA } from './conta.js';
@@ -18,6 +18,7 @@ async function inicio(x, semVisto) {
   const [cr, en, pg, lg, pn] = await x.db.batch([x.db.prepare('SELECT id,modelo,nome,marca,criado,ultimo,feito FROM criacoes WHERE cliente=? ORDER BY ultimo DESC LIMIT 300').bind(c.id), x.db.prepare('SELECT id,nome,legenda,arquivo,url,estado,pedido,criado FROM entregas WHERE cliente=? AND (arquivo IS NOT NULL OR url IS NOT NULL) ORDER BY id DESC LIMIT 300').bind(c.id), x.db.prepare('SELECT valor,ciclo,novo,criado FROM pagamentos WHERE cliente=? ORDER BY id DESC LIMIT 24').bind(c.id), x.db.prepare('SELECT wa FROM logins WHERE cliente=?').bind(c.id), x.db.prepare('SELECT nome FROM planos WHERE id=?').bind(c.plano || 0)]).then(r => r.map(q => q.results));
   const mk = chaveMarca(c.nome), meus = new Map(cr.filter(q => q.marca === mk).map(q => [q.modelo, q])), novoDesde = Math.max(c.visto || 0, Date.now() - 45 * DIA), viu = x.cli.papel ? c.visto : Date.now();
   if (!x.cli.papel && !semVisto && Date.now() - (c.visto || 0) > 6e5) x.depois(x.db.prepare('UPDATE clientes SET visto=? WHERE id=?').bind(viu, c.id).run());
+  if (!x.cli.papel && !semVisto) ev(x, c.id, 'abriu', '', '', 30);
   const quer = c.teste || s.e === 'encerrada', pl = quer ? (await x.db.prepare('SELECT id,nome,preco,prontos,videos,texto FROM planos WHERE publico=1 ORDER BY ordem,preco').all()).results : [], cod = n => pix && n > 0 ? codigo(pix, n) : null;
   return {
     hoje: h, ver: x.cli.papel === 2, ajuda: f.ajuda, recebe: pix?.nome || '',
@@ -43,29 +44,31 @@ export const app = {
     }
     return { id, numero: 'NV-' + String(id).padStart(6, '0'), arq: enderecos(m, 'a', FECHADOS, t), texto: m.guarda !== 'site', bytes: JSON.parse(m.info).bytes };
   },
-  async 'POST baixei'(x) { await x.db.prepare('UPDATE criacoes SET feito=?,falhou=NULL,senha=NULL,expira=0 WHERE id=? AND cliente=?').bind(Date.now(), Number(x.b.id) || 0, x.cli.cliente).run(); return inicio(x, 1); },
+  async 'POST baixei'(x) { const r = await x.db.prepare('UPDATE criacoes SET feito=?,falhou=NULL,senha=NULL,expira=0 WHERE id=? AND cliente=? RETURNING modelo,nome,vezes').bind(Date.now(), Number(x.b.id) || 0, x.cli.cliente).first(); if (r) ev(x, x.cli.cliente, r.vezes > 1 ? 'refez' : 'baixou', r.modelo, r.nome); return inicio(x, 1); },
+  /* toques que só a tela conhece: assistiu, mandou para postar, copiou o texto, olhou os planos */
+  async 'POST ev'(x) { const t = String(x.b.t || ''); if (!['viu', 'postou', 'copiou', 'planos', 'pix'].includes(t)) throw new Erro('Pedido inválido.'); await limite(x.db, 'ev-' + x.cli.cliente, 400, 86400); const m = x.b.m ? await leModelo(x, x.b.m) : null; ev(x, x.cli.cliente, t, m?.id || '', m?.nome || '', 10); return { ok: 1 }; },
   /* o aparelho não conseguiu: o dono fica sabendo e pode mandar o vídeo pronto */
-  async 'POST falhou'(x) { const r = await x.db.prepare('UPDATE criacoes SET falhou=? WHERE id=? AND cliente=? AND feito IS NULL AND falhou IS NULL RETURNING nome').bind(limpo(x.b.porque, 120) || 'não terminou', Number(x.b.id) || 0, x.cli.cliente).first(); if (r) { const c = await leC(x); avisa(x, 'Vídeo não saiu', `${c.nome} não conseguiu baixar "${r.nome}".`, '#c/' + c.id); } return { ok: 1 }; },
+  async 'POST falhou'(x) { const r = await x.db.prepare('UPDATE criacoes SET falhou=? WHERE id=? AND cliente=? AND feito IS NULL AND falhou IS NULL RETURNING nome,modelo').bind(limpo(x.b.porque, 120) || 'não terminou', Number(x.b.id) || 0, x.cli.cliente).first(); if (r) { ev(x, x.cli.cliente, 'falhou', r.modelo, r.nome); const c = await leC(x); avisa(x, 'Vídeo não saiu', `${c.nome} não conseguiu baixar "${r.nome}".`, '#c/' + c.id); } return { ok: 1 }; },
   /* só as cores: não precisa de nome nem WhatsApp */
   async 'POST cores'(x) { const c = await leC(x), d = dadosMarca({ nome: 'ok', cor1: x.b.cor1, cor2: x.b.cor2 }); await x.db.prepare('UPDATE clientes SET cor1=?,cor2=? WHERE id=?').bind(d[4], d[5], c.id).run(); return { ok: 1 }; },
   async 'POST empresa'(x) { const c = await leC(x), d = dadosMarca(x.b);
     if (c.origem === 'visita') { // a visita virou cadastro: o teste começa agora
       const wa = zapOk(x.b.wa, 1), f = await config(x.db), h = hoje(), fim = soma(h, f.dias); await limite(x.db, 'novo-' + x.ip, 5, 86400, 'Já foram criadas várias contas daqui hoje. Fale com a gente no WhatsApp.'); if (await x.db.prepare('SELECT 1 FROM logins WHERE wa=?1 UNION SELECT 1 FROM clientes WHERE wa=?1').bind(wa).first()) throw new Erro('Esse WhatsApp já tem conta. Toque em Já tenho conta.', 409);
-      await x.db.prepare("UPDATE clientes SET origem='site',teste=?,vence=?,dia=?,prontos=?,liberado=?,aceite=?,criado=? WHERE id=?").bind(fim, fim, +fim.slice(8), f.gratis, f.liberar === 'hora' ? 1 : 0, TERMOS + ' ' + h, Date.now(), c.id).run(); avisa(x, 'Cadastro novo', `${d[0]} entrou para testar.`, '#c/' + c.id);
+      await x.db.prepare("UPDATE clientes SET origem='site',teste=?,vence=?,dia=?,prontos=?,liberado=?,aceite=?,criado=? WHERE id=?").bind(fim, fim, +fim.slice(8), f.gratis, f.liberar === 'hora' ? 1 : 0, TERMOS + ' ' + h, Date.now(), c.id).run(); ev(x, c.id, 'cadastro'); avisa(x, 'Cadastro novo', `${d[0]} entrou para testar.`, '#c/' + c.id);
     }
-    await x.db.prepare('UPDATE clientes SET nome=?,wa=?,insta=?,cidade=?,cor1=?,cor2=?,frase=? WHERE id=?').bind(...d, c.id).run(); return { ok: 1 }; },
-  async 'POST logo'(x) { const c = await leC(x); return { logo: await poeLogo(x, c.id, x.b.dado) }; },
-  async 'POST aprovar'(x) { const u = await x.db.prepare("UPDATE entregas SET estado='aprovado',pedido='' WHERE id=? AND cliente=?").bind(Number(x.b.video) || 0, x.cli.cliente).run(); if (!u.meta.changes) throw new Erro('Este vídeo não está mais aqui.', 404); return inicio(x, 1); },
+    await x.db.prepare('UPDATE clientes SET nome=?,wa=?,insta=?,cidade=?,cor1=?,cor2=?,frase=? WHERE id=?').bind(...d, c.id).run(); ev(x, c.id, 'marca', '', '', 30); return { ok: 1 }; },
+  async 'POST logo'(x) { const c = await leC(x); ev(x, c.id, 'logo', '', '', 10); return { logo: await poeLogo(x, c.id, x.b.dado) }; },
+  async 'POST aprovar'(x) { const u = await x.db.prepare("UPDATE entregas SET estado='aprovado',pedido='' WHERE id=? AND cliente=?").bind(Number(x.b.video) || 0, x.cli.cliente).run(); if (!u.meta.changes) throw new Erro('Este vídeo não está mais aqui.', 404); ev(x, x.cli.cliente, 'aprovou'); return inicio(x, 1); },
   async 'POST ajuste'(x) {
     const p = texto(x.b.pedido, 1000); if (p.length < 3) throw new Erro('Escreva o que você quer mudar.'); await limite(x.db, 'aj-' + x.cli.cliente, 30, 3600); const r = await x.db.prepare("UPDATE entregas SET estado='ajuste',pedido=? WHERE id=? AND cliente=? RETURNING nome").bind(p, Number(x.b.video) || 0, x.cli.cliente).first(); if (!r) throw new Erro('Este vídeo não está mais aqui.', 404);
-    const c = await leC(x); avisa(x, 'Pediu ajuste', `${c.nome}: ${p.slice(0, 90)}`, '#c/' + c.id); return inicio(x, 1);
+    const c = await leC(x); ev(x, c.id, 'ajuste', '', r.nome); avisa(x, 'Pediu ajuste', `${c.nome}: ${p.slice(0, 90)}`, '#c/' + c.id); return inicio(x, 1);
   },
   /* avisou que pagou: segura a conta por 3 dias, uma vez por vencimento */
   async 'POST paguei'(x) {
     const h = hoje(), [c, f] = await Promise.all([leC(x), config(x.db)]), s = situacao(c, h, f.tolerancia), nome = limpo(x.b.pagador, 60); if (c.origem === 'visita') throw new Erro('Primeiro coloque o nome e o WhatsApp da empresa.'); if (nome.length < 3) throw new Erro('Escreva o nome de quem fez o Pix, para a gente achar no extrato.'); await limite(x.db, 'pg-' + c.id, 6, 86400); let quer = c.quer, v = c.preco;
     if (x.b.plano || c.teste || s.e === 'encerrada') { const p = await x.db.prepare('SELECT id,preco FROM planos WHERE id=? AND publico=1').bind(Number(x.b.plano) || 0).first(); if (!p) throw new Erro('Escolha um plano primeiro.'); quer = p.id; v = p.preco; }
     const de = c.negou === c.vence ? Date.now() - 4 * DIA : Date.now(); // já usou neste vencimento: avisa de novo, mas não libera
-    await x.db.prepare('UPDATE clientes SET pagou=?,pagador=?,quer=? WHERE id=?').bind(de, nome, quer, c.id).run(); avisa(x, 'Pix para conferir', `${c.nome}: R$ ${v.toFixed(2).replace('.', ',')}, no nome de ${nome}.`, '#inicio'); return inicio(x, 1);
+    await x.db.prepare('UPDATE clientes SET pagou=?,pagador=?,quer=? WHERE id=?').bind(de, nome, quer, c.id).run(); ev(x, c.id, 'paguei'); avisa(x, 'Pix para conferir', `${c.nome}: R$ ${v.toFixed(2).replace('.', ',')}, no nome de ${nome}.`, '#inicio'); return inicio(x, 1);
   },
   /* cria ou troca a senha. Depois da senha, o link antigo para de valer e os outros aparelhos saem */
   async 'POST senha'(x) {
@@ -75,7 +78,7 @@ export const app = {
     await x.db.batch([x.db.prepare('INSERT INTO logins (cliente,wa,sal,hash,criado) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(cliente) DO UPDATE SET sal=?3,hash=?4').bind(c.id, wa, sal, await hashSenha(nova, sal), Date.now()), x.db.prepare('UPDATE clientes SET chave=NULL,wa=CASE WHEN wa=\'\' THEN ? ELSE wa END WHERE id=?').bind(wa, c.id), x.db.prepare('DELETE FROM acessos WHERE cliente=?').bind(c.id)]); await anota(x, c.id, 'senha nova');
     return json({ ok: 1 }, 200, { 'set-cookie': await abreApp(x, c.id) });
   },
-  async 'POST cancelar'(x) { const c = await leC(x); if (c.teste) throw new Erro('No teste não há o que cancelar. Ele termina sozinho.'); await x.db.prepare('UPDATE clientes SET sai=? WHERE id=?').bind(Date.now(), c.id).run(); await anota(x, c.id, 'pediu cancelamento'); avisa(x, 'Cancelou', `${c.nome} cancelou a assinatura.`, '#c/' + c.id); return inicio(x, 1); },
+  async 'POST cancelar'(x) { const c = await leC(x); if (c.teste) throw new Erro('No teste não há o que cancelar. Ele termina sozinho.'); await x.db.prepare('UPDATE clientes SET sai=? WHERE id=?').bind(Date.now(), c.id).run(); await anota(x, c.id, 'pediu cancelamento'); ev(x, c.id, 'cancelou'); avisa(x, 'Cancelou', `${c.nome} cancelou a assinatura.`, '#c/' + c.id); return inicio(x, 1); },
   async 'POST ficar'(x) { const c = await leC(x); if (situacao(c, hoje()).e !== 'saindo') throw new Erro('Essa assinatura já terminou. Escolha um plano para voltar.'); await x.db.prepare('UPDATE clientes SET sai=NULL WHERE id=?').bind(c.id).run(); await anota(x, c.id, 'desistiu de cancelar'); return inicio(x, 1); },
   async 'POST excluir'(x) { const c = await leC(x); await x.db.prepare('UPDATE clientes SET excluir=? WHERE id=?').bind(x.b.nao ? null : Date.now(), c.id).run(); await anota(x, c.id, x.b.nao ? 'desistiu de excluir' : 'pediu exclusão dos dados'); if (!x.b.nao) avisa(x, 'Quer excluir os dados', `${c.nome} pediu para apagar a conta.`, '#c/' + c.id); return inicio(x, 1); },
   async 'POST sair'(x) { await x.db.prepare(x.b.todos ? 'DELETE FROM acessos WHERE cliente=(SELECT cliente FROM acessos WHERE hash=?)' : 'DELETE FROM acessos WHERE hash=?').bind(x.cli.hash).run(); return json({ ok: 1 }, 200, { 'set-cookie': cookie(APP, '', 0) }); }

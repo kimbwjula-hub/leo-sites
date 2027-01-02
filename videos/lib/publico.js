@@ -10,7 +10,7 @@ export const publico = {
   async 'POST visitar'(x) {
     const f = await config(x.db); if (!f.cadastro) throw new Erro('O cadastro está fechado agora.', 403); await limite(x.db, 'vis-' + x.ip, 40, 86400); const h = hoje(), fim = soma(h, 60), cod = String(1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000), V = "(SELECT id FROM clientes WHERE origem='visita' AND COALESCE(visto,criado)<?)", a = Date.now() - 60 * 864e5;
     const c = await x.db.prepare("INSERT INTO clientes (nome,wa,insta,cidade,ramo,info,videos,preco,vence,dia,criado,prontos,teste,liberado,codigo,origem) VALUES ('','','','','Energia solar','',0,0,?,?,?,?,?,?,?,'visita') RETURNING id").bind(fim, +fim.slice(8), Date.now(), f.gratis, fim, f.liberar === 'hora' ? 1 : 0, cod).first();
-    x.depois(x.db.batch([x.db.prepare('DELETE FROM arquivos WHERE cliente IN ' + V).bind(a), x.db.prepare('DELETE FROM acessos WHERE cliente IN ' + V).bind(a), x.db.prepare("DELETE FROM clientes WHERE origem='visita' AND COALESCE(visto,criado)<?").bind(a)])); return resp({ vai: '/app' }, await abreApp(x, c.id));
+    x.depois(x.db.batch([x.db.prepare('DELETE FROM arquivos WHERE cliente IN ' + V).bind(a), x.db.prepare('DELETE FROM acessos WHERE cliente IN ' + V).bind(a), x.db.prepare('DELETE FROM eventos WHERE cliente IN ' + V).bind(a), x.db.prepare('DELETE FROM eventos WHERE criado<?').bind(Date.now() - 400 * 864e5), x.db.prepare("DELETE FROM clientes WHERE origem='visita' AND COALESCE(visto,criado)<?").bind(a)])); return resp({ vai: '/app' }, await abreApp(x, c.id));
   },
   /* cliente entra com WhatsApp e senha */
   async 'POST entrar'(x) {

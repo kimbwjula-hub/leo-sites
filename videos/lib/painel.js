@@ -1,5 +1,5 @@
 /* Painel do dono. */
-import { Erro, json, sorteia, sha, igual, hashSenha, hoje, limite, limpo, texto, imagem, bytes, inteiro, dinheiro, senhaOk, config, PADRAO, leAjuste, gravaAjuste, cookie, PAINEL, abreApp, abrePainel, anota, zapOk, DIA } from './base.js';
+import { Erro, json, sorteia, sha, igual, hashSenha, hoje, limite, limpo, texto, imagem, bytes, inteiro, dinheiro, senhaOk, config, PADRAO, leAjuste, gravaAjuste, cookie, PAINEL, abreApp, abrePainel, anota, zapOk, DIA, ev } from './base.js';
 import { dataOk, meses, dias, soma, EPOCAS, instante } from './datas.js';
 import { situacao, inicioUso } from './conta.js';
 import { confere } from './pix.js';
@@ -47,7 +47,17 @@ function info(i) { // dados do modelo, vindos do estúdio
 function dono(d) { const r = { nome: limpo(d?.nome, 80), doc: limpo(d?.doc, 20), cidade: limpo(d?.cidade, 60), email: limpo(d?.email, 80).toLowerCase() }, n = r.doc.replace(/\D/g, ''); if (r.doc && n.length !== 11 && n.length !== 14) throw new Erro('Confira o CPF ou o CNPJ.'); if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) throw new Erro('Confira o e-mail.'); return r; }
 const poeAbas = (x, m, l) => [x.db.prepare('DELETE FROM modelo_abas WHERE modelo=?').bind(m), ...[...new Set(ids(l).map(Number))].filter(Number.isInteger).map(a => x.db.prepare('INSERT INTO modelo_abas SELECT ?,id FROM abas WHERE id=?').bind(m, a))];
 
+/* Atividade: números, linha do tempo e quem fez o quê. dias 0 é hoje */
+const SOMA = "SUM(e.tipo='viu') viu,SUM(e.tipo IN ('baixou','refez')) baixou,SUM(e.tipo='postou') postou", GENTE = "JOIN clientes c ON c.id=e.cliente AND c.origem<>'visita'";
+async function atividade(x) {
+  const q = x.url.searchParams, d = Math.min(400, Math.max(0, Number(q.get('dias')) || 0)), ini = instante(new Date(Date.parse(hoje()) - d * DIA).toISOString().slice(0, 10)), L = 'SELECT e.id,e.cliente,e.tipo,e.modelo,e.nome,e.ap,e.criado FROM eventos e ';
+  if (q.has('cliente')) { const id = Number(q.get('cliente')) || 0, [l, n, v] = uns(await x.db.batch([x.db.prepare(L + 'WHERE e.cliente=? ORDER BY e.criado DESC,e.id DESC LIMIT 300').bind(id), x.db.prepare(`SELECT ${SOMA},SUM(e.tipo='abriu') abriu FROM eventos e WHERE e.cliente=?`).bind(id), x.db.prepare(`SELECT e.modelo,MAX(e.nome) nome,${SOMA},MAX(e.criado) ultimo FROM eventos e WHERE e.cliente=? AND e.modelo<>'' GROUP BY e.modelo ORDER BY baixou DESC,viu DESC`).bind(id)])); return { linha: l, num: n[0], videos: v }; }
+  if (q.has('modelo')) { const [c] = uns(await x.db.batch([x.db.prepare(`SELECT e.cliente,${SOMA},MAX(CASE WHEN e.tipo IN ('baixou','refez') THEN e.criado END) quando,MAX(e.criado) ultimo FROM eventos e ${GENTE} WHERE e.modelo=? GROUP BY e.cliente ORDER BY quando DESC,ultimo DESC`).bind(String(q.get('modelo')))])); return { clientes: c }; }
+  const [l, n, v, c, z] = uns(await x.db.batch([x.db.prepare(`${L}${GENTE} WHERE e.criado>=? ORDER BY e.criado DESC,e.id DESC LIMIT 400`).bind(ini), x.db.prepare(`SELECT COUNT(DISTINCT e.cliente) gente,${SOMA} FROM eventos e ${GENTE} WHERE e.criado>=?`).bind(ini), x.db.prepare(`SELECT e.modelo,MAX(e.nome) nome,${SOMA},COUNT(DISTINCT CASE WHEN e.tipo='baixou' THEN e.cliente END) quem FROM eventos e ${GENTE} WHERE e.criado>=? AND e.modelo<>'' GROUP BY e.modelo ORDER BY baixou DESC,viu DESC`).bind(ini), x.db.prepare(`SELECT e.cliente,${SOMA},SUM(e.tipo='abriu') abriu,MAX(e.criado) ultimo FROM eventos e ${GENTE} WHERE e.criado>=? GROUP BY e.cliente ORDER BY baixou DESC,ultimo DESC`).bind(ini), x.db.prepare("SELECT COUNT(DISTINCT e.cliente) n,SUM(e.tipo='viu') viu FROM eventos e JOIN clientes c ON c.id=e.cliente AND c.origem='visita' WHERE e.criado>=?").bind(ini)]));
+  return { linha: l, num: n[0], videos: v, clientes: c, visitas: z[0] };
+}
 export const painel = {
+  'GET atividade': atividade,
   'GET tudo': tudo,
   'GET cliente': x => ficha(x, Number(x.url.searchParams.get('id'))),
   'GET espaco': async x => { const { livre, total } = await espaco(x); return { livre, total }; },
@@ -72,11 +82,11 @@ export const painel = {
     /* de onde conta o mês novo: quem estava em teste ou ficou bloqueado começa hoje; o resto mantém o dia de sempre */
     const novoDia = c.teste || s.e === 'encerrada' || s.e === 'bloqueada' || dias(c.vence, h) > f.tolerancia, base = novoDia ? h : c.vence, dia = novoDia ? +base.slice(8) : c.dia, novo = meses(base, 1, dia), fe = (await x.db.prepare('SELECT COUNT(*) n FROM entregas WHERE cliente=? AND ciclo=?').bind(c.id, c.vence).first()).n, sobra = x.b.somar ? Math.max(0, c.videos + c.sobra - fe) : 0;
     const antes = JSON.stringify(Object.fromEntries(['vence', 'dia', 'sobra', 'ativa', 'teste', 'plano', 'preco', 'prontos', 'videos', 'liberado', 'pagou', 'pagador', 'negou', 'quer', 'sai'].map(q => [q, c[q]])));
-    await x.db.batch([x.db.prepare('INSERT INTO pagamentos (cliente,ciclo,novo,valor,sobra,criado,antes,pagador) VALUES (?,?,?,?,?,?,?,?)').bind(c.id, c.vence, novo, k.preco, c.sobra, Date.now(), antes, c.pagador), x.db.prepare("UPDATE clientes SET vence=?,dia=?,sobra=?,ativa=1,teste=NULL,liberado=1,plano=?,preco=?,prontos=?,videos=?,pagou=NULL,pagador='',negou=NULL,quer=NULL,sai=NULL,cobrado=NULL WHERE id=? AND vence=?").bind(novo, dia, sobra, k.plano, k.preco, k.prontos, k.videos, c.id, c.vence)]); await anota(x, c.id, 'pagamento confirmado'); return ficha(x, c.id);
+    await x.db.batch([x.db.prepare('INSERT INTO pagamentos (cliente,ciclo,novo,valor,sobra,criado,antes,pagador) VALUES (?,?,?,?,?,?,?,?)').bind(c.id, c.vence, novo, k.preco, c.sobra, Date.now(), antes, c.pagador), x.db.prepare("UPDATE clientes SET vence=?,dia=?,sobra=?,ativa=1,teste=NULL,liberado=1,plano=?,preco=?,prontos=?,videos=?,pagou=NULL,pagador='',negou=NULL,quer=NULL,sai=NULL,cobrado=NULL WHERE id=? AND vence=?").bind(novo, dia, sobra, k.plano, k.preco, k.prontos, k.videos, c.id, c.vence)]); await anota(x, c.id, 'pagamento confirmado'); ev(x, c.id, 'pago'); return ficha(x, c.id);
   },
   async 'POST desfazer'(x) {
     const c = await leC(x, x.b.id), p = await x.db.prepare('SELECT * FROM pagamentos WHERE cliente=? ORDER BY id DESC LIMIT 1').bind(c.id).first(); if (!p || p.novo !== c.vence) throw new Erro('Não dá mais para desfazer esse pagamento.', 409); if (await x.db.prepare('SELECT 1 FROM entregas WHERE cliente=? AND ciclo=?').bind(c.id, c.vence).first()) throw new Erro('Já tem vídeo entregue neste mês novo. Tire ele antes de desfazer.', 409);
-    const a = p.antes ? JSON.parse(p.antes) : { vence: p.ciclo, sobra: p.sobra }, q = Object.keys(a); await x.db.batch([x.db.prepare('DELETE FROM pagamentos WHERE id=?').bind(p.id), x.db.prepare(`UPDATE clientes SET ${q.map(k => k + '=?').join(',')} WHERE id=?`).bind(...q.map(k => a[k]), c.id)]); await anota(x, c.id, 'pagamento desfeito'); return ficha(x, c.id);
+    const a = p.antes ? JSON.parse(p.antes) : { vence: p.ciclo, sobra: p.sobra }, q = Object.keys(a); await x.db.batch([x.db.prepare('DELETE FROM pagamentos WHERE id=?').bind(p.id), x.db.prepare(`UPDATE clientes SET ${q.map(k => k + '=?').join(',')} WHERE id=?`).bind(...q.map(k => a[k]), c.id)]); await x.db.prepare("DELETE FROM eventos WHERE id=(SELECT MAX(id) FROM eventos WHERE cliente=? AND tipo='pago')").bind(c.id).run(); await anota(x, c.id, 'pagamento desfeito'); return ficha(x, c.id);
   },
   async 'POST nao-caiu'(x) { const c = await leC(x, x.b.id); await x.db.prepare("UPDATE clientes SET pagou=NULL,negou=vence WHERE id=?").bind(c.id).run(); return ficha(x, c.id); },
   async 'POST voltar-pix'(x) { const c = await leC(x, x.b.id); await x.db.prepare('UPDATE clientes SET pagou=?,negou=NULL WHERE id=?').bind(Number(x.b.pagou) || Date.now(), c.id).run(); return ficha(x, c.id); },
@@ -90,7 +100,7 @@ export const painel = {
   async 'POST ver'(x) { const c = await leC(x, x.b.id); return json({ vai: '/app' }, 200, { 'set-cookie': await abreApp(x, c.id, 2) }); },
   async 'POST cliente-apagar'(x) {
     const c = await leC(x, x.b.id); if (limpo(x.b.nome, 60).toLowerCase() !== c.nome.toLowerCase()) throw new Erro('Escreva o nome igual está no cadastro.'); if (x.env.ARQ) for (const a of (await x.db.prepare("SELECT id FROM arquivos WHERE cliente=? AND dado IS NULL AND tipo<>'link'").bind(c.id).all()).results) await x.env.ARQ.delete(a.id);
-    await x.db.batch([...['arquivos', 'entregas', 'pagamentos', 'envios', 'criacoes', 'acessos', 'logins', 'historico'].map(t => x.db.prepare(`DELETE FROM ${t} WHERE cliente=?`).bind(c.id)), x.db.prepare('DELETE FROM ajustes WHERE k=?').bind('marca-' + c.id), x.db.prepare('DELETE FROM clientes WHERE id=?').bind(c.id)]); await anota(x, 0, 'cliente apagado'); return tudo(x);
+    await x.db.batch([...['arquivos', 'entregas', 'pagamentos', 'envios', 'criacoes', 'acessos', 'logins', 'historico', 'eventos'].map(t => x.db.prepare(`DELETE FROM ${t} WHERE cliente=?`).bind(c.id)), x.db.prepare('DELETE FROM ajustes WHERE k=?').bind('marca-' + c.id), x.db.prepare('DELETE FROM clientes WHERE id=?').bind(c.id)]); await anota(x, 0, 'cliente apagado'); return tudo(x);
   },
 
   /* ---------- vídeos exclusivos ---------- */
