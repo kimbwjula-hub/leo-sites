@@ -20,7 +20,7 @@ export const fone = s => { const n = String(s || '').replace(/\D/g, ''); return 
 export const mascara = i => i.addEventListener('input', e => { if (e.inputType?.startsWith('delete')) return; const d = i.value.replace(/\D/g, '').replace(/^55(?=\d{10})/, '').slice(0, 11); i.value = d.length > 6 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length > 10 ? 7 : 6)}-${d.slice(d.length > 10 ? 7 : 6)}` : d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d; });
 export const zapLink = (n, t) => `https://wa.me/${n ? '55' + String(n).replace(/\D/g, '') : ''}?text=${encodeURIComponent(t)}`;
 /* ---------- conversa com o servidor ---------- */
-export class Falha extends Error { constructor(m, d = {}) { super(m); Object.assign(this, d); } }
+export class Falha extends Error { constructor(m, d = {}) { super(m); Object.assign(this, { falha: true }, d); } }
 export const fazApi = (grupo, saiu) => async (rota, b) => {
   let r; try { r = await fetch(`/api/${grupo}${rota}`, b ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) } : { cache: 'no-store' }); } catch { throw new Falha('Sem internet. Tente de novo.', { rede: 1 }); }
   const j = await r.json().catch(() => ({ erro: 'Algo deu errado. Tente de novo.' })); if (!r.ok) { if (j.sair) saiu?.(); throw new Falha(j.erro || 'Algo deu errado. Tente de novo.', j); } return j;

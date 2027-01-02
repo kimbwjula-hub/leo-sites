@@ -12,3 +12,13 @@ database_id = "12124b90-6d76-4b68-8021-c60700822a02"
 binding = "MODELOS1"
 database_name = "nitrovideos-modelos"
 database_id = "879e7431-030e-4c68-a9a2-ba4e5a0c0678"
+
+[[d1_databases]]
+binding = "MODELOS2"
+database_name = "nitrovideos-modelos-2"
+database_id = "22158305-493e-4f85-9cbf-9195d5420fab"
+
+[[d1_databases]]
+binding = "MODELOS3"
+database_name = "nitrovideos-modelos-3"
+database_id = "a1766a83-f4fa-4a94-acad-358480507e82"

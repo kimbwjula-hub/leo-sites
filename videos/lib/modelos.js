@@ -9,7 +9,7 @@ export const bancos = env => Object.keys(env).filter(k => /^MODELOS\d$/.test(k))
 const qual = (x, m) => { const b = x.env[m.guarda]; if (!b) throw new Erro('O lugar onde este vídeo estava guardado não está ligado.', 503); return b; };
 const ocupa = async db => ((await db.prepare('SELECT SUM(tam) t FROM partes').first())?.t || 0) * 1.02; // pelo que está guardado: o banco não encolhe quando se apaga, mas reaproveita o lugar
 /* quanto ainda cabe, somando os bancos */
-export async function espaco(x) { const l = await Promise.all(bancos(x.env).map(async ([k, b]) => [k, Math.max(0, CABE - await ocupa(b).catch(() => CABE))])); return { l, livre: Math.round(l.reduce((a, b) => a + b[1], 0) / INCHA), total: Math.round(l.length * CABE / INCHA) }; }
+export async function espaco(x) { const l = await Promise.all(bancos(x.env).map(async ([k, b]) => [k, Math.max(0, CABE - await ocupa(b).catch(() => CABE))])); return { l, cabem: l.reduce((a, b) => a + Math.floor(b[1] / (62e6 * INCHA)), 0), livre: Math.round(l.reduce((a, b) => a + b[1], 0) / INCHA), total: Math.round(l.length * CABE / INCHA) }; }
 export async function escolheBanco(x, tam) { const { l } = await espaco(x), b = l.find(q => q[1] >= tam * INCHA); if (!b) throw new Erro('Acabou o espaço dos vídeos. Apague um modelo antigo para colocar este.', 507); return b[0]; }
 export const poePedaco = (x, m, arq, n, d) => qual(x, m).prepare('INSERT INTO partes (modelo,arq,n,tam,d) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(modelo,arq,n) DO UPDATE SET tam=?4,d=?5').bind(m.id, arq, n, d.length, d).run();
 export const quePedacos = async (x, m) => m.guarda === 'site' ? [] : (await qual(x, m).prepare('SELECT arq,n,tam FROM partes WHERE modelo=? ORDER BY arq,n').bind(m.id).all()).results;

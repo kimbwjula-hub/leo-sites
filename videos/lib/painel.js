@@ -62,7 +62,7 @@ export const painel = {
   'GET atividade': atividade,
   'GET tudo': tudo,
   'GET cliente': x => ficha(x, Number(x.url.searchParams.get('id'))),
-  'GET espaco': async x => { const { livre, total } = await espaco(x); return { livre, total }; },
+  'GET espaco': async x => { const { livre, total, cabem } = await espaco(x); return { livre, total, cabem }; },
 
   /* ---------- clientes ---------- */
   async 'POST cliente-novo'(x) {
