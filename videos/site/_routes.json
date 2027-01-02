@@ -1,1 +1,1 @@
-{ "version": 1, "include": ["/api/*"], "exclude": [] }
+{ "version": 1, "include": ["/*"], "exclude": ["/img/*", "/entrada.js", "/entrada.css", "/mediabunny.mjs", "/heic.js", "/qr.js", "/imagem.js", "/sw.js", "/app.webmanifest", "/painel.webmanifest", "/robots.txt", "/termos", "/privacidade", "/cliente"] }

@@ -2,4 +2,12 @@
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src https://drive.google.com https://www.youtube-nocookie.com; connect-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+/img/*
+  Cache-Control: public, max-age=604800
+/mediabunny.mjs
+  Cache-Control: public, max-age=604800
+/heic.js
+  Cache-Control: public, max-age=604800

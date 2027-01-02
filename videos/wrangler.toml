@@ -6,3 +6,9 @@ compatibility_date = "2025-01-01"
 binding = "DB"
 database_name = "nitrovideos"
 database_id = "12124b90-6d76-4b68-8021-c60700822a02"
+
+# Só os pedaços dos vídeos. Dá para somar outros: MODELOS2, MODELOS3...
+[[d1_databases]]
+binding = "MODELOS1"
+database_name = "nitrovideos-modelos"
+database_id = "879e7431-030e-4c68-a9a2-ba4e5a0c0678"

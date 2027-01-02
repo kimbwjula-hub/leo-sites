@@ -1,0 +1,3 @@
+import { SEG } from '../lib/paginas.js';
+/* Tudo passa pelo servidor, menos o que está liberado em _routes.json. Endereço desconhecido ou escrito de outro jeito não abre arquivo nenhum */
+export const onRequest = () => new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Página não encontrada</title><link rel="stylesheet" href="/entrada.css"><body class="so1"><main class="f"><div class="vz"><h2>Esta página não existe</h2><p class="ap">Confira o endereço ou volte para o começo.</p><a class="bt" href="/">Ir para o começo</a></div></main></body></html>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SEG } });

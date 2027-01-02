@@ -1,0 +1,7 @@
+/* Páginas e código do app: só saem para quem está logado. */
+import { doPainel, doApp } from './base.js';
+export const SEG = { 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-robots-tag': 'noindex, nofollow', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src https://drive.google.com https://www.youtube-nocookie.com; connect-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
+export async function com(ctx, h) { const r = await ctx.next(), q = new Response(r.body, r); for (const [k, v] of Object.entries({ ...SEG, ...h })) q.headers.set(k, v); return q; }
+export const vai = (ctx, para) => new Response(null, { status: 302, headers: { location: new URL(para, ctx.request.url).href, 'cache-control': 'no-store' } });
+export const adm = ctx => doPainel(ctx.request, ctx.env.DB), cli = ctx => doApp(ctx.request, ctx.env.DB);
+export const nao = (t = 'Não encontrado.', s = 404) => new Response(t, { status: s, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...SEG } });

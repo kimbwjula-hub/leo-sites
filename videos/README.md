@@ -1,10 +1,10 @@
-# Nitro Vídeos (assinatura de vídeos)
+# Nitro Vídeos
 
-- `site/` telas do dono: clientes, assinatura, vídeos a entregar, materiais. `functions/` e `lib/` servidor; `schema.sql` banco D1.
-- O mês de cada cliente vai de um pagamento ao outro (`clientes.vence`); as entregas contam nesse ciclo.
-- Fotos ficam no D1. Para aceitar vídeo, ativar o R2 e ligar um bucket com o nome `ARQ`.
-- Cloudflare Pages: diretório raiz `videos`, saída `site`, sem comando de build.
-- Publicar só este site: commit com `[CF-Pages-Skip]` e depois o gatilho de publicação do projeto.
-- `site/cliente.html` área do cliente, aberta por `/cliente#<clientes.chave>`, sem senha: vê, aprova, pede ajuste, copia a legenda e paga no Pix.
-- Vídeo sobe em partes (`video-inicio`, `video-parte`, `video-fim`) para o R2.
-- Antes de publicar esta versão, rodar `migra-2.sql` uma vez no banco que já existe. Banco novo usa só o `schema.sql`.
+SaaS de vídeos prontos para empresas de energia solar. O cliente coloca a marca uma vez, o aparelho dele monta o vídeo.
+
+- `src/` telas (app do cliente, painel do dono, entrada). `node constroi.mjs` gera `site/c/*`, `site/entrada.js` e `site/entrada.css`; `--teste` gera legível e aceita localhost. Depende de `esbuild` e `javascript-obfuscator` (pasta na variável `FERR`).
+- `functions/` e `lib/` servidor. `/api/p/*` só com a sessão do painel, `/api/a/*` só com a do cliente. `/c/*`, `/modelos/*`, `/app` e `/painel` também só saem com sessão. `_routes.json` libera por nome o que é público; o resto passa pelo servidor.
+- Bancos D1: `DB` (principal, `schema.sql`; quem tinha o antigo roda `migra-3.sql` uma vez) e `MODELOS1` (pedaços dos vídeos, `modelos.sql`; dá para somar `MODELOS2`...).
+- R2 com o nome `ARQ`: quando existir, liga o envio de arquivo de vídeo exclusivo.
+- Regra do mês: `lib/conta.js` e `lib/datas.js`. Pagamento: `POST caiu` e `POST desfazer` em `lib/painel.js`.
+- Publicar só este site: commit com `[CF-Pages-Skip]` e depois refazer a publicação do projeto `nitrovideos` no Cloudflare (raiz `videos`, saída `site`, sem comando de build).
