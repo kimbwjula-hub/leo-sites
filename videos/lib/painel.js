@@ -6,7 +6,7 @@ import { confere } from './pix.js';
 import { dadosMarca } from './app.js';
 import { poeLogo } from './arquivos.js';
 import { chaves, enderecoOk, avisa } from './avisos.js';
-import { leModelo, enderecos, paraTela, semeia, espaco, escolheBanco, poePedaco, quePedacos, apagaPedacos, ARQS, FECHADOS, PEDACO } from './modelos.js';
+import { imgAbas, leModelo, enderecos, paraTela, semeia, espaco, escolheBanco, poePedaco, quePedacos, apagaPedacos, ARQS, FECHADOS, PEDACO } from './modelos.js';
 const VIDEO = 1e9, PARTE = 8 * 1048576, uns = l => l.map(r => r.results);
 const COL = 'c.id,c.nome,c.wa,c.insta,c.cidade,c.logo,c.videos,c.preco,c.vence,c.dia,c.sobra,c.ativa,c.criado,c.chave,c.prontos,c.plano,c.teste,c.liberado,c.codigo,c.cor1,c.cor2,c.frase,c.pagou,c.pagador,c.negou,c.quer,c.sai,c.excluir,c.esqueceu,c.cobrado,c.visto,c.origem';
 const leC = async (x, id) => { const c = Number.isInteger(id) && await x.db.prepare('SELECT * FROM clientes WHERE id=?').bind(id).first(); if (!c) throw new Erro('Cliente não encontrado.', 404); return c; };
@@ -18,10 +18,11 @@ export async function tudo(x) {
     x.db.prepare('SELECT id,cliente,modelo,nome,criado,feito,falhou FROM criacoes WHERE criado>? OR falhou IS NOT NULL').bind(Date.now() - 70 * DIA), x.db.prepare('SELECT * FROM modelos ORDER BY fixo DESC,ordem DESC,COALESCE(saiu,criado) DESC'), x.db.prepare('SELECT modelo,aba FROM modelo_abas'), x.db.prepare('SELECT * FROM abas ORDER BY fixa DESC,ordem,id'), x.db.prepare('SELECT * FROM planos ORDER BY ordem,preco'),
     x.db.prepare('SELECT modelo,COUNT(*) n FROM criacoes GROUP BY modelo'), x.db.prepare('SELECT COALESCE(SUM(valor),0) v FROM pagamentos WHERE criado>=?').bind(mes), x.db.prepare("SELECT k,v FROM ajustes WHERE k IN ('config','pix')"), x.db.prepare('SELECT COUNT(*) n FROM avisos')]));
   const a = Object.fromEntries(aj.map(q => [q.k, JSON.parse(q.v)])), n = new Map(us.map(q => [q.modelo, q.n])), de = {}; for (const q of ma) (de[q.modelo] ||= []).push(q.aba);
+  const im = await imgAbas(x.db);
   return {
-    hoje: h, video: !!x.env.ARQ, recebido: rc[0].v, criados: cr.filter(q => q.criado >= mes).length, avisos: av[0].n, pix: a.pix || null, config: { ...PADRAO, ...a.config },
+    hoje: h, todosImg: im[0], video: !!x.env.ARQ, recebido: rc[0].v, criados: cr.filter(q => q.criado >= mes).length, avisos: av[0].n, pix: a.pix || null, config: { ...PADRAO, ...a.config },
     clientes: cl.map(c => { const ini = inicioUso(c, h), m = cr.filter(q => q.cliente === c.id); return { ...c, usados: m.filter(q => q.criado >= ini).length, ultimo: Math.max(0, ...m.map(q => q.criado)), falhas: m.filter(q => q.falhou && !q.feito).map(q => ({ id: q.id, nome: q.nome, modelo: q.modelo, porque: q.falhou })) }; }),
-    modelos: md.map(m => ({ ...paraTela({ ...m, abas: de[m.id] || [] }, 'p'), estado: m.estado, tam: m.tam, criado: m.criado, usos: n.get(m.id) || 0, guarda: m.guarda, cheio: enderecos(m, 'p', FECHADOS) })), abas: ab, planos: pl
+    modelos: md.map(m => ({ ...paraTela({ ...m, abas: de[m.id] || [] }, 'p'), estado: m.estado, tam: m.tam, criado: m.criado, usos: n.get(m.id) || 0, guarda: m.guarda, cheio: enderecos(m, 'p', FECHADOS) })), abas: ab.map(q => ({ ...q, img: im[q.id] })), planos: pl
   };
 }
 async function ficha(x, id) {
@@ -142,7 +143,12 @@ export const painel = {
   },
   async 'POST aba-fixar'(x) { await x.db.prepare('UPDATE abas SET fixa=? WHERE id=?').bind(x.b.fixa ? 1 : 0, Number(x.b.id) || 0).run(); return tudo(x); },
   async 'POST abas-ordem'(x) { const l = ids(x.b.ids).map(Number).filter(Number.isInteger); if (l.length) await x.db.batch(l.map((i, n) => x.db.prepare('UPDATE abas SET ordem=? WHERE id=?').bind(n + 1, i))); return tudo(x); },
-  async 'POST aba-apagar'(x) { const i = Number(x.b.id) || 0; await x.db.batch([x.db.prepare('DELETE FROM modelo_abas WHERE aba=?').bind(i), x.db.prepare('DELETE FROM abas WHERE id=?').bind(i)]); return tudo(x); },
+  /* imagem da bolinha. Sem imagem, volta a usar a capa do vídeo mais novo */
+  async 'POST aba-img'(x) {
+    const i = Number(x.b.id) || 0, k = 'aba-img-' + i, f = x.b.img ? imagem(x.b.img, 2e5) : null, v = await leAjuste(x.db, k), n = sorteia(); if (i && !await x.db.prepare('SELECT 1 FROM abas WHERE id=?').bind(i).first()) throw new Erro('Essa aba não existe mais.', 404);
+    await x.db.batch([x.db.prepare("DELETE FROM arquivos WHERE id=? AND tipo='aba'").bind(v || ''), ...f ? [x.db.prepare("INSERT INTO arquivos (id,cliente,tipo,mime,dado,criado) VALUES (?,0,'aba',?,?,?)").bind(n, f.mime, f.dado, Date.now()), gravaAjuste(x.db, k, n)] : [x.db.prepare('DELETE FROM ajustes WHERE k=?').bind(k)]]); return tudo(x);
+  },
+  async 'POST aba-apagar'(x) { const i = Number(x.b.id) || 0; await x.db.batch([x.db.prepare("DELETE FROM arquivos WHERE tipo='aba' AND id=(SELECT json_extract(v,'$') FROM ajustes WHERE k=?)").bind('aba-img-' + i), x.db.prepare('DELETE FROM ajustes WHERE k=?').bind('aba-img-' + i), x.db.prepare('DELETE FROM modelo_abas WHERE aba=?').bind(i), x.db.prepare('DELETE FROM abas WHERE id=?').bind(i)]); return tudo(x); },
 
   /* ---------- planos e ajustes ---------- */
   async 'POST plano-salvar'(x) { const nome = limpo(x.b.nome, 30); if (nome.length < 2) throw new Erro('Escreva o nome do plano.'); const v = [nome, dinheiro(x.b.preco, 'Confira o preço do plano.'), inteiro(x.b.prontos, 0, 500, 'Diga quantos vídeos prontos por mês.'), inteiro(x.b.videos, 0, 200, 'Diga quantos vídeos exclusivos por mês.'), limpo(x.b.texto, 120), x.b.publico ? 1 : 0]; if (v[5] && !(v[1] > 0)) throw new Erro('Para mostrar o plano, coloque o preço.'); if (x.b.id) await x.db.prepare('UPDATE planos SET nome=?,preco=?,prontos=?,videos=?,texto=?,publico=? WHERE id=?').bind(...v, Number(x.b.id) || 0).run(); else await x.db.prepare('INSERT INTO planos (nome,preco,prontos,videos,texto,publico,ordem) SELECT ?,?,?,?,?,?,COALESCE(MAX(ordem),0)+1 FROM planos').bind(...v).run(); return tudo(x); },

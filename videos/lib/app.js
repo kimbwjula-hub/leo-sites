@@ -22,7 +22,7 @@ async function inicio(x, semVisto) {
   return {
     hoje: h, ver: x.cli.papel === 2, ajuda: f.ajuda, recebe: pix?.nome || '',
     conta: { id: c.id, visita: c.origem === 'visita', nome: c.nome, wa: c.wa, insta: c.insta, cidade: c.cidade, logo: c.logo, cor1: c.cor1, cor2: c.cor2, frase: c.frase, ...s, prontos: c.prontos, usados: u.n, restam: restam(c, s, u.n, u.extra), vira: c.teste ? null : janela(c.vence, c.dia, h).fim, videos: c.videos, preco: c.preco, vence: c.vence, plano: c.plano, planoNome: pn[0]?.nome || '', liberado: !!c.liberado, codigo: c.codigo, entrada: lg[0]?.wa || '', pagador: c.pagador, pediuSair: !!c.sai, excluir: !!c.excluir, quer: c.quer },
-    pix: c.preco > 0 && !c.teste && !['encerrada', 'pausada'].includes(s.e) ? cod(c.preco) : null, planos: pl.map(p => ({ ...p, pix: cod(p.preco) })), pagos: pg, exclusivos: en, abas: v.abas,
+    pix: c.preco > 0 && !c.teste && !['encerrada', 'pausada'].includes(s.e) ? cod(c.preco) : null, planos: pl.map(p => ({ ...p, pix: cod(p.preco) })), pagos: pg, exclusivos: en, abas: v.abas, todosImg: v.todos,
     modelos: v.modelos.map(m => ({ ...paraTela(m, 'a'), novo: !meus.has(m.id) && m.saiu > novoDesde && !!c.visto || undefined, meu: meus.get(m.id)?.ultimo, feito: !!meus.get(m.id)?.feito })),
     antigos: cr.filter(q => q.marca === mk && !v.modelos.some(m => m.id === q.modelo)).map(q => ({ id: q.modelo, nome: q.nome, ultimo: q.ultimo, feito: !!q.feito }))
   };
@@ -85,6 +85,7 @@ export const SO_OLHA = new Set(['GET inicio', 'POST sair']);
 /* arquivos: logo e vídeos dele, e pedaços dos modelos. Pedaço fechado exige a autorização daquela criação */
 export async function appArquivo(x, cam) {
   if (cam[0] === 'arquivo' && cam.length === 2) { const c = await leC(x); if (cam[1] !== c.logo && !await x.db.prepare('SELECT 1 FROM entregas WHERE cliente=? AND arquivo=?').bind(c.id, cam[1]).first()) throw new Erro('Arquivo não encontrado.', 404); return arquivo(x, cam[1]); }
+  if (cam[0] === 'aba' && cam.length === 2) { if (!await x.db.prepare("SELECT 1 FROM arquivos WHERE id=? AND tipo='aba'").bind(cam[1]).first()) throw new Erro('Arquivo não encontrado.', 404); return arquivo(x, cam[1]); }
   if (cam[0] === 'm' && cam.length === 4) { const m = await leModelo(x, cam[1]); await podeBaixar(x, m, cam[2]); return entregaPedaco(x, m, cam[2], cam[3]); } return null;
 }
 export async function podeBaixar(x, m, arq) {

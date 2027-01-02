@@ -22,12 +22,14 @@ export function enderecos(m, grupo, quais, t = '') {
   const a = JSON.parse(m.arq), r = {}, q = t ? '?t=' + t : m.guarda === 'site' ? '' : '?v=' + (m.v || 0); for (const k of quais) r[k] = m.guarda === 'site' ? (a[k] || []).map(f => `/modelos/${m.id}/${f}${q}`) : Array.from({ length: a[k] || 0 }, (_, i) => `/api/${grupo}/m/${m.id}/${k}/${i}${q}`); return r;
 }
 export const leModelo = async (x, id) => { const m = /^[a-z0-9]{2,32}$/.test(String(id ?? '')) && await x.db.prepare('SELECT * FROM modelos WHERE id=?').bind(String(id)).first(); if (!m) throw new Erro('Esse vídeo não está mais aqui.', 404); return m; };
+/* imagem escolhida pelo dono para cada categoria. 0 é a bolinha Todos */
+export const imgAbas = async db => Object.fromEntries((await db.prepare("SELECT k,v FROM ajustes WHERE k LIKE 'aba-img-%'").all()).results.map(r => [r.k.slice(8), JSON.parse(r.v)]));
 /* lista o que o cliente pode ver hoje. Vídeo que só está em abas fora de época some até a época voltar */
 export async function vitrine(x, h) {
   const [m, b, l] = (await x.db.batch([x.db.prepare("SELECT id,nome,legenda,info,arq,guarda,fixo,ordem,saiu FROM modelos WHERE estado='no_ar' ORDER BY fixo DESC,ordem DESC,saiu DESC"), x.db.prepare('SELECT * FROM abas ORDER BY fixa DESC,ordem,id'), x.db.prepare('SELECT modelo,aba FROM modelo_abas')])).map(r => r.results);
   const vale = new Map(b.map(a => { const e = epoca(a, h); return [a.id, !e || e.agora]; })), de = new Map(); for (const { modelo, aba } of l) if (vale.has(aba)) de.set(modelo, [...de.get(modelo) || [], aba]);
   const ms = m.filter(q => { const a = de.get(q.id); return !a || a.some(i => vale.get(i)); }).map(q => ({ ...q, abas: (de.get(q.id) || []).filter(i => vale.get(i)) }));
-  return { modelos: ms, abas: b.filter(a => vale.get(a.id) && ms.some(q => q.abas.includes(a.id))).map(a => ({ id: a.id, nome: a.nome, fixa: a.fixa })) };
+  const im = await imgAbas(x.db); return { modelos: ms, todos: im[0], abas: b.filter(a => vale.get(a.id) && ms.some(q => q.abas.includes(a.id))).map(a => ({ id: a.id, nome: a.nome, fixa: a.fixa, img: im[a.id] })) };
 }
 export const paraTela = (m, grupo) => { const i = JSON.parse(m.info); return { id: m.id, nome: m.nome, legenda: m.legenda, total: i.total, final: i.final, logo: i.logo, quadros: i.quadros, capa: i.capa, bytes: i.bytes, v: m.saiu || 0, texto: m.guarda !== 'site', fixo: m.fixo, abas: m.abas, saiu: m.saiu, arq: enderecos({ ...m, v: m.saiu }, grupo, ['capa', 'previa']) }; };
 /* primeira vez: coloca as abas, os planos de exemplo (escondidos) e o vídeo que já existe no site */
