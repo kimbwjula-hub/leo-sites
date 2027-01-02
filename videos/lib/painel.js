@@ -56,6 +56,8 @@ async function atividade(x) {
   const [l, n, v, c, z] = uns(await x.db.batch([x.db.prepare(`${L}${GENTE} WHERE e.criado>=? ORDER BY e.criado DESC,e.id DESC LIMIT 400`).bind(ini), x.db.prepare(`SELECT COUNT(DISTINCT e.cliente) gente,${SOMA} FROM eventos e ${GENTE} WHERE e.criado>=?`).bind(ini), x.db.prepare(`SELECT e.modelo,MAX(e.nome) nome,${SOMA},COUNT(DISTINCT CASE WHEN e.tipo='baixou' THEN e.cliente END) quem FROM eventos e ${GENTE} WHERE e.criado>=? AND e.modelo<>'' GROUP BY e.modelo ORDER BY baixou DESC,viu DESC`).bind(ini), x.db.prepare(`SELECT e.cliente,${SOMA},SUM(e.tipo='abriu') abriu,MAX(e.criado) ultimo FROM eventos e ${GENTE} WHERE e.criado>=? GROUP BY e.cliente ORDER BY baixou DESC,ultimo DESC`).bind(ini), x.db.prepare("SELECT COUNT(DISTINCT e.cliente) n,SUM(e.tipo='viu') viu FROM eventos e JOIN clientes c ON c.id=e.cliente AND c.origem='visita' WHERE e.criado>=?").bind(ini)]));
   return { linha: l, num: n[0], videos: v, clientes: c, visitas: z[0] };
 }
+/* troca do ZIP: o arquivo novo assume o lugar, a data e o histórico do antigo, e o antigo sai */
+async function trocaArq(x, v, novo) { await x.db.batch([x.db.prepare('UPDATE modelos SET saiu=?,criado=?,estado=?,fixo=?,ordem=? WHERE id=?').bind(v.saiu, v.criado, v.estado, v.fixo, v.ordem, novo), x.db.prepare('UPDATE criacoes SET modelo=?,senha=NULL,expira=0 WHERE modelo=?').bind(novo, v.id), x.db.prepare('UPDATE eventos SET modelo=? WHERE modelo=?').bind(novo, v.id), x.db.prepare('DELETE FROM modelo_abas WHERE modelo=?').bind(v.id), x.db.prepare('DELETE FROM modelos WHERE id=?').bind(v.id)]); await apagaPedacos(x, v); }
 export const painel = {
   'GET atividade': atividade,
   'GET tudo': tudo,
@@ -131,7 +133,7 @@ export const painel = {
 
   /* ---------- modelos ---------- */
   async 'POST modelo-novo'(x) {
-    const nome = limpo(x.b.nome, 80) || 'Vídeo novo', i = info(x.b.info), tam = inteiro(x.b.tam, 1, 12e7, 'Esse vídeo passou do tamanho. Peça o base.mp4 com no máximo 9 Mbps.'); await x.db.prepare("DELETE FROM modelos WHERE estado='subindo' AND criado<?").bind(Date.now() - 7 * DIA).run(); const g = await escolheBanco(x, tam), id = sorteia(6);
+    const nome = limpo(x.b.nome, 80) || 'Vídeo novo', i = info(x.b.info), tam = inteiro(x.b.tam, 1, 12e7, 'Esse vídeo passou do tamanho. Peça o base.mp4 com no máximo 9 Mbps.'); for (const v of (await x.db.prepare("SELECT * FROM modelos WHERE estado='subindo' AND criado<?").bind(Date.now() - 7 * DIA).all()).results) { await apagaPedacos(x, v); await x.db.prepare('DELETE FROM modelos WHERE id=?').bind(v.id).run(); } if (x.b.troca) i.troca = (await leModelo(x, x.b.troca)).id; const g = await escolheBanco(x, tam), id = sorteia(6);
     await x.db.batch([x.db.prepare("INSERT INTO modelos (id,nome,legenda,info,guarda,tam,estado,criado) VALUES (?,?,?,?,?,?,'subindo',?)").bind(id, nome, texto(x.b.legenda, 3000), JSON.stringify(i), g, tam, Date.now()), ...poeAbas(x, id, x.b.abas)]); return { id, pedaco: PEDACO };
   },
   /* para continuar um envio que parou: o que já chegou e o tamanho de cada arquivo */
@@ -139,7 +141,8 @@ export const painel = {
   /* confere se chegou tudo antes de pôr no ar */
   async 'POST modelo-pronto'(x) {
     const m = await leModelo(x, x.b.id), p = await quePedacos(x, m), a = {}; for (const k of ARQS) { const n = inteiro(x.b.arq?.[k], 1, 400, 'Faltou um pedaço do vídeo. Continue o envio.'); for (let i = 0; i < n; i++) if (!p.some(q => q.arq === k && q.n === i)) throw new Erro('Faltou um pedaço do vídeo. Continue o envio.', 409); a[k] = n; }
-    const no = !!x.b.publicar, i = JSON.parse(m.info), c = Number(x.b.capa); if (c >= 0 && c <= i.total) i.capa = c; await x.db.prepare('UPDATE modelos SET arq=?,info=?,estado=?,saiu=? WHERE id=?').bind(JSON.stringify(a), JSON.stringify(i), no ? 'no_ar' : 'rascunho', no ? Date.now() : null, m.id).run(); return tudo(x);
+    const no = !!x.b.publicar, i = JSON.parse(m.info), c = Number(x.b.capa); if (c >= 0 && c <= i.total) i.capa = c; await x.db.prepare('UPDATE modelos SET arq=?,info=?,estado=?,saiu=? WHERE id=?').bind(JSON.stringify(a), JSON.stringify({ ...i, troca: undefined }), no ? 'no_ar' : 'rascunho', no ? Date.now() : null, m.id).run();
+    if (i.troca) { const v = await x.db.prepare('SELECT * FROM modelos WHERE id=?').bind(i.troca).first(); if (v) { await trocaArq(x, v, m.id); } } return tudo(x);
   },
   async 'POST modelo-salvar'(x) { const m = await leModelo(x, x.b.id), nome = limpo(x.b.nome, 80); if (nome.length < 2) throw new Erro('Escreva o nome do vídeo.'); await x.db.batch([x.db.prepare('UPDATE modelos SET nome=?,legenda=? WHERE id=?').bind(nome, texto(x.b.legenda, 3000), m.id), ...poeAbas(x, m.id, x.b.abas)]); return tudo(x); },
   async 'POST modelo-estado'(x) { const m = await leModelo(x, x.b.id); if (m.estado === 'subindo') throw new Erro('O envio deste vídeo ainda não terminou.'); await x.db.prepare('UPDATE modelos SET estado=?1,saiu=CASE WHEN ?1=\'no_ar\' THEN COALESCE(saiu,?2) ELSE saiu END WHERE id=?3').bind(x.b.no ? 'no_ar' : 'rascunho', Date.now(), m.id).run(); return tudo(x); },
