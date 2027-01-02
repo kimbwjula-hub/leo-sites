@@ -57,4 +57,7 @@ export const anota = (x, cliente, o) => x.db.batch([x.db.prepare('INSERT INTO hi
 export const PADRAO = { cadastro: true, liberar: 'eu', dias: 7, gratis: 1, tolerancia: 5, ajuda: '7798080031', dono: {} };
 export const leAjuste = async (db, k) => JSON.parse((await db.prepare('SELECT v FROM ajustes WHERE k=?').bind(k).first())?.v ?? 'null');
 export const gravaAjuste = (db, k, v) => db.prepare('INSERT INTO ajustes (k,v) VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, JSON.stringify(v));
+/* aparência da logo na capa e nos vídeos. Um cliente pode ter a dele */
+export const estiloOk = e => { const d = (k, l) => l.includes(e?.[k]) ? e[k] : l[0], n = (k, a, b, p) => { const v = Math.round(Number(e?.[k] ?? p)); return v >= a && v <= b ? v : p; }; return { modo: d('modo', ['contorno', 'logo', 'placa']), cor: d('cor', ['auto', 'claro', 'escuro', 'marca']), grosso: n('grosso', 0, 100, 40), brilho: n('brilho', 0, 100, 30), sombra: n('sombra', 0, 100, 50), tam: n('tam', 60, 130, 100), letra: d('letra', ['auto', 'original', 'branca']), fundo: e?.fundo === 0 ? 0 : 1 }; };
+export const estiloDe = async (db, id) => { const r = (await db.prepare("SELECT k,v FROM ajustes WHERE k IN ('logo',?)").bind('logo-' + id).all()).results, a = r.find(q => q.k !== 'logo') || r[0]; return estiloOk(a && JSON.parse(a.v)); };
 export const config = async db => ({ ...PADRAO, ...await leAjuste(db, 'config') });

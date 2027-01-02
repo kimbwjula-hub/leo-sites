@@ -1,5 +1,5 @@
 /* Área do cliente. Tudo aqui parte do cliente da sessão: nenhum pedido escolhe de quem são os dados. */
-import { Erro, json, sorteia, sha, igual, hashSenha, hoje, limite, limpo, texto, imagem, zapOk, senhaOk, config, leAjuste, cookie, APP, anota, abreApp, DIA, ev } from './base.js';
+import { Erro, json, sorteia, sha, igual, hashSenha, hoje, limite, limpo, texto, imagem, zapOk, senhaOk, config, estiloDe, leAjuste, cookie, APP, anota, abreApp, DIA, ev } from './base.js';
 import { janela, instante, soma } from './datas.js';
 import { TERMOS } from './publico.js';
 import { situacao, inicioUso, restam, chaveMarca, EXTRA } from './conta.js';
@@ -22,7 +22,7 @@ async function inicio(x, semVisto) {
   const quer = c.teste || s.e === 'encerrada', pl = quer ? (await x.db.prepare('SELECT id,nome,preco,prontos,videos,texto FROM planos WHERE publico=1 ORDER BY ordem,preco').all()).results : [], cod = n => pix && n > 0 ? codigo(pix, n) : null;
   return {
     hoje: h, ver: x.cli.papel === 2, ajuda: f.ajuda, recebe: pix?.nome || '',
-    conta: { id: c.id, visita: c.origem === 'visita', nome: c.nome, wa: c.wa, insta: c.insta, cidade: c.cidade, logo: c.logo, cor1: c.cor1, cor2: c.cor2, frase: c.frase, ...s, prontos: c.prontos, usados: u.n, restam: restam(c, s, u.n, u.extra), vira: c.teste ? null : janela(c.vence, c.dia, h).fim, videos: c.videos, preco: c.preco, vence: c.vence, plano: c.plano, planoNome: pn[0]?.nome || '', liberado: !!c.liberado, codigo: c.codigo, entrada: lg[0]?.wa || '', pagador: c.pagador, pediuSair: !!c.sai, excluir: !!c.excluir, quer: c.quer },
+    conta: { id: c.id, visita: c.origem === 'visita', nome: c.nome, wa: c.wa, insta: c.insta, cidade: c.cidade, logo: c.logo, cor1: c.cor1, cor2: c.cor2, frase: c.frase, estilo: await estiloDe(x.db, c.id), ...s, prontos: c.prontos, usados: u.n, restam: restam(c, s, u.n, u.extra), vira: c.teste ? null : janela(c.vence, c.dia, h).fim, videos: c.videos, preco: c.preco, vence: c.vence, plano: c.plano, planoNome: pn[0]?.nome || '', liberado: !!c.liberado, codigo: c.codigo, entrada: lg[0]?.wa || '', pagador: c.pagador, pediuSair: !!c.sai, excluir: !!c.excluir, quer: c.quer },
     pix: c.preco > 0 && !c.teste && !['encerrada', 'pausada'].includes(s.e) ? cod(c.preco) : null, planos: pl.map(p => ({ ...p, pix: cod(p.preco) })), pagos: pg, exclusivos: en, abas: v.abas, todosImg: v.todos,
     modelos: v.modelos.map(m => ({ ...paraTela(m, 'a'), novo: !meus.has(m.id) && m.saiu > novoDesde && !!c.visto || undefined, meu: meus.get(m.id)?.ultimo, feito: !!meus.get(m.id)?.feito })),
     antigos: cr.filter(q => q.marca === mk && !v.modelos.some(m => m.id === q.modelo)).map(q => ({ id: q.modelo, nome: q.nome, ultimo: q.ultimo, feito: !!q.feito }))

@@ -12,7 +12,7 @@ const semPagar = () => D.conta.e === 'teste' || D.conta.e === 'teste_fim' || D.c
 
 /* ---------- marca: prepara uma vez e pinta todas as capas ---------- */
 const abreImg = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
-async function preparaDe(c, img) { M ||= await motor(); const cs = img && !c.cor1 ? M.coresDaLogo(img) : [], c1 = c.cor1 || cs[0] || '#ffb000'; return { p: await M.preparaMarca({ img, nome: c.nome || NOMEX, zap: c.wa, insta: c.insta, cidade: c.cidade, frase: c.frase, cor1: c1, cor2: c.cor2 || cs[1] || (c.cor1 || cs[0] ? c1 : '#1565d8'), selo: semPagar() ? 'PRÉVIA' : '' }), c1: c.cor1 || cs[0] || '' }; }
+async function preparaDe(c, img) { M ||= await motor(); const cs = img && !c.cor1 ? M.coresDaLogo(img) : [], c1 = c.cor1 || cs[0] || '#ffb000'; return { p: await M.preparaMarca({ img, nome: c.nome || NOMEX, zap: c.wa, insta: c.insta, cidade: c.cidade, frase: c.frase, cor1: c1, cor2: c.cor2 || cs[1] || (c.cor1 || cs[0] ? c1 : '#1565d8'), selo: semPagar() ? 'PRÉVIA' : '', estilo: c.estilo }), c1: c.cor1 || cs[0] || '' }; }
 function marca() {
   return marcaOk = (async () => { const c = D.conta, img = c.logo ? await abreImg(B + c.logo).catch(() => null) : null, r = await preparaDe(c, img); prep = r.p; pintaMarca(r.c1 || '#ffb000'); c.escura = !!img && M.logoClara(img); $$('.tp .lo,.eu .lo,.eu1 .lo,.pf0 .lo').forEach(l => l.classList.toggle('es', c.escura)); capas ||= M.fazCapas(m => ev('capa_erro', m.id)); capas.marca(prep); palcoPC?.marca(prep); tv?.p.marca(prep); return prep; })();
 }

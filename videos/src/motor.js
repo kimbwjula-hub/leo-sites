@@ -1,6 +1,8 @@
 /* Motor dos vídeos. Junta, no aparelho da pessoa, o vídeo neutro com a marca dela:
    imagem = base + cor1 x mapa1 + cor2 x mapa2 + cor da fala x mapa3, com a logo e o contato por cima. */
-import { desenhaArte, logoDaCapa } from './capa.js';
+import { desenhaArte } from './capa.js';
+import { limpaLogo, vesteLogo, caibaLogo, ESTILO } from './logo.js';
+export { ESTILO };
 const W = 1080, H = 1920, FPS = 30;
 const tela = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = k => 1 - (1 - lim(k)) ** 3, larg = i => i.naturalWidth || i.width, alt = i => i.naturalHeight || i.height;
@@ -60,10 +62,6 @@ function aparaLogo(img) {
 }
 function amostra(l) { const c = tela(96, Math.max(8, 96 * l.c.height / l.c.width)), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(l.c, 0, 0, c.width, c.height); const d = x.getImageData(0, 0, c.width, c.height).data, r = []; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) r.push([d[i], d[i + 1], d[i + 2]]); return r; }
 function some(l, fundo) { if (l.branca) return true; if (l.cheia) return false; const p = l.p ||= amostra(l); return p.length > 0 && p.filter(c => contr(c, fundo) < 1.9 && longe(c, fundo) < 130).length / p.length > .22; }
-function cabe(l, w, h, placa) {
-  const k = Math.min(w / l.c.width, h / l.c.height), lw = l.c.width * k, lh = l.c.height * k, m = placa ? Math.round(Math.min(lw, lh) * .16) + 14 : 0, c = tela(lw + 2 * m, lh + 2 * m), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
-  if (placa) { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(0, 0, c.width, c.height, Math.min(c.width, c.height) * .16); x.fill(); } x.drawImage(l.c, m, m, lw, lh); return c;
-}
 /* a logo precisa de fundo escuro para aparecer na tela branca do app? */
 export function logoClara(img) { try { const l = aparaLogo(img); return !l.cheia && some(l, [255, 255, 255]); } catch { return false; } }
 
@@ -71,15 +69,15 @@ export function logoClara(img) { try { const l = aparaLogo(img); return !l.cheia
 /* m: {img, nome, zap, insta, cidade, frase, cor1, cor2} */
 export async function preparaMarca(m) {
   await pegaFontes(); const o1 = hex(m.cor1), c1 = faixa(o1, .085, .6), c3 = faixa(o1, .4, .85); let c2 = faixa(hex(m.cor2 || m.cor1), .05, .75); if (longe(c1, c2) < 70) c2 = lum(c1) < .3 ? faixa(c1, Math.min(.75, lum(c1) * 2.2), .85) : faixa(c1, .03, lum(c1) * .42);
-  const l = aparaLogo(m.img || await logoDoNome(m.nome)), pf = some(l, [10, 11, 14]), li = cabe(l, pf ? 680 : 780, pf ? 290 : 370, pf);
+  const est = { ...ESTILO, ...m.estilo }, cg = faixa(c1, .12, .6).map(Math.round), l = aparaLogo(m.img || await logoDoNome(m.nome)), lg = limpaLogo(l.c, est.fundo, l.cheia), veste = onde => vesteLogo(lg, est, { c1, claro: cg.map(v => v * .6 + 102) }, onde), noVideo = veste('video'), li = caibaLogo(veste('fim'), 780, 370, est.tam);
   const esc = tela(li.width, li.height), ex = esc.getContext('2d'); ex.drawImage(li, 0, 0); ex.globalCompositeOperation = 'source-atop'; ex.fillStyle = 'rgba(11,11,12,.9)'; ex.fillRect(0, 0, esc.width, esc.height); const bri = tela(li.width, li.height);
-  const B = []; let y = li.height + 46; const poe = (c, a) => { B.push({ c, y }); y += c.height + a; };
+  const B = []; let y = li.height + 46 - Math.min(46, li.pad); const poe = (c, a) => { B.push({ c, y }); y += c.height + a; };
   if (m.img) poe(bloco(m.nome, 'Black', 88, 46, 920, 2, '#fff'), 14); if (m.frase) poe(bloco(m.frase, 'Medio', 50, 36, 880, 2, '#e2e7ee'), 44); if (m.zap) poe(botao(fone(m.zap), c1), 34); const ig = m.insta ? '@' + m.insta.replace(/^@|\/$/g, '').split('/').pop() : '', r = [ig, m.cidade].filter(Boolean).join('   •   '); if (r) poe(bloco(r, 'Medio', 44, 30, 920, 2, '#fff'), 0);
-  return { l, ps: some(l, [62, 120, 190]), li, esc, bri, B, topo: Math.max(215, Math.round(790 - y / 2)), daCapa: cabe({ c: logoDaCapa(l.c) }, 900, 520, false), cg: faixa(c1, .12, .6).map(Math.round), cores: [c1, c2, c3].flat().map(v => v / 255), selo: m.selo };
+  return { noVideo, estilo: est, li, esc, bri, B, topo: Math.max(215, Math.round(790 - y / 2)), daCapa: veste('capa'), cg, cores: [c1, c2, c3].flat().map(v => v / 255), selo: m.selo };
 }
 /* junta a marca com um modelo e diz o que desenhar por cima em cada instante */
 export function camada(p, mo) {
-  const { l, ps, li, esc, bri, B, topo, cg } = p, bx = bri.getContext('2d'), peq = mo.logo.map(g => ({ ...g, c: cabe(l, ps ? g.w * .84 : g.w, ps ? g.h * .72 : g.h, ps) })), ativa = t => !!p.selo || t >= mo.final || peq.some(g => t >= g.t[0] && t <= g.t[1]);
+  const { noVideo, estilo, li, esc, bri, B, topo, cg } = p, bx = bri.getContext('2d'), peq = mo.logo.map(g => ({ ...g, c: caibaLogo(noVideo, g.w, g.h, estilo.tam) })), ativa = t => !!p.selo || t >= mo.final || peq.some(g => t >= g.t[0] && t <= g.t[1]);
   const miuda = (x, g, al, dy) => { x.save(); x.globalAlpha = al; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 28; x.shadowOffsetY = 6; x.drawImage(g.c, g.cx - g.c.width / 2, g.cy - g.c.height / 2 + dy); x.restore(); };
   function desenha(x, T, capa) { // x em 1080x1920
     x.clearRect(0, 0, W, H);
