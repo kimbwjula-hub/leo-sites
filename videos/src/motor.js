@@ -1,6 +1,7 @@
 /* Motor dos vídeos. Junta, no aparelho da pessoa, o vídeo neutro com a marca dela:
    imagem = base + cor1 x mapa1 + cor2 x mapa2 + cor da fala x mapa3, com a logo e o contato por cima. */
 import { desenhaArte } from './capa.js';
+import { camada02 } from './conta02.js';
 import { limpaLogo, vesteLogo, caibaLogo, ESTILO } from './logo.js';
 export { ESTILO };
 const W = 1080, H = 1920, FPS = 30;
@@ -36,7 +37,7 @@ export function coresDaLogo(img) {
 }
 
 /* ---------- letras ---------- */
-let fontes; export const pegaFontes = () => fontes ||= Promise.all(['Black', 'Medio'].map(async n => { const f = new FontFace('Archivo-' + n, `url(/img/Archivo-${n}.ttf)`); document.fonts.add(await f.load()); })).catch(e => { fontes = null; throw e; });
+let fontes; export const pegaFontes = () => fontes ||= Promise.all(['Archivo-Black', 'Archivo-Medio', 'Barlow-Forte', 'Barlow-Medio'].map(async n => { const f = new FontFace(n, `url(/img/${n}.ttf)`); document.fonts.add(await f.load()); })).catch(e => { fontes = null; throw e; });
 const med = tela(1, 1).getContext('2d'), fonte = (n, t) => `${t}px Archivo-${n}`;
 function quebra(s, w) { const l = ['']; for (const p of s.split(/\s+/)) { const j = (l.at(-1) + ' ' + p).trim(); if (!l.at(-1) || med.measureText(j).width <= w) l[l.length - 1] = j; else l.push(p); } return l; }
 function bloco(s, n, tam, mn, w, max, cor) { let l; for (; ; tam -= 2) { med.font = fonte(n, tam); l = quebra(s, w); if (tam <= mn || l.length <= max && l.every(x => med.measureText(x).width <= w)) break; } const a = Math.round(tam * 1.14), c = tela(W, a * l.length + 20), x = c.getContext('2d'); x.font = fonte(n, tam); x.fillStyle = cor; x.textAlign = 'center'; x.textBaseline = 'middle'; l.forEach((t, i) => x.fillText(t, W / 2, 10 + a * (i + .5), W - 40)); return c; }
@@ -73,10 +74,12 @@ export async function preparaMarca(m) {
   const esc = tela(li.width, li.height), ex = esc.getContext('2d'); ex.drawImage(li, 0, 0); ex.globalCompositeOperation = 'source-atop'; ex.fillStyle = 'rgba(11,11,12,.9)'; ex.fillRect(0, 0, esc.width, esc.height); const bri = tela(li.width, li.height);
   const B = []; let y = li.height + 46 - Math.min(46, li.pad); const poe = (c, a) => { B.push({ c, y }); y += c.height + a; };
   if (m.img) poe(bloco(m.nome, 'Black', 88, 46, 920, 2, '#fff'), 14); if (m.frase) poe(bloco(m.frase, 'Medio', 50, 36, 880, 2, '#e2e7ee'), 44); if (m.zap) poe(botao(fone(m.zap), c1), 34); const ig = m.insta ? '@' + m.insta.replace(/^@|\/$/g, '').split('/').pop() : '', r = [ig, m.cidade].filter(Boolean).join('   •   '); if (r) poe(bloco(r, 'Medio', 44, 30, 920, 2, '#fff'), 0);
-  return { noVideo, estilo: est, li, esc, bri, B, topo: Math.max(215, Math.round(790 - y / 2)), daCapa: veste('capa'), cg, cores: [c1, c2, c3].flat().map(v => v / 255), selo: m.selo };
+  return { noVideo, estilo: est, li, esc, bri, B, topo: Math.max(215, Math.round(790 - y / 2)), daCapa: veste('capa'), cg, cores: [c1, c2, c3].flat().map(v => v / 255), selo: m.selo, cru: { m, limpa: lg.c, c1: o1, c2: hex(m.cor2 || m.cor1) } };
 }
 /* junta a marca com um modelo e diz o que desenhar por cima em cada instante */
+const dagua = (x, s) => { if (!s) return; x.save(); x.translate(W / 2, 1010); x.rotate(-.36); x.font = fonte('Black', 150); x.textAlign = 'center'; x.textBaseline = 'middle'; x.globalAlpha = .2; x.fillStyle = '#fff'; x.fillText(s, 0, 0); x.restore(); }, CONTAS = { faixa, contr, fone };
 export function camada(p, mo) {
+  if (mo.cena === '02') return camada02(p, CONTAS, x => dagua(x, p.selo));
   const { noVideo, estilo, li, esc, bri, B, topo, cg } = p, bx = bri.getContext('2d'), peq = mo.logo.map(g => ({ ...g, c: caibaLogo(noVideo, g.w, g.h, estilo.tam) })), ativa = t => !!p.selo || t >= mo.final || peq.some(g => t >= g.t[0] && t <= g.t[1]);
   const miuda = (x, g, al, dy) => { x.save(); x.globalAlpha = al; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 28; x.shadowOffsetY = 6; x.drawImage(g.c, g.cx - g.c.width / 2, g.cy - g.c.height / 2 + dy); x.restore(); };
   function desenha(x, T, capa) { // x em 1080x1920
@@ -93,7 +96,7 @@ export function camada(p, mo) {
       }
       B.forEach((q, k) => { const e = ss((t - .95 - k * .14) / .4); if (e <= 0) return; const s = q.c.width !== W && t > 2.1 ? 1 + .035 * Math.max(0, Math.sin((t - 2.1) * 4.2)) : 1, w = q.c.width * s, h = q.c.height * s; x.globalAlpha = e; x.drawImage(q.c, (W - w) / 2, topo + q.y + (1 - e) * 46 - (h - q.c.height) / 2, w, h); x.globalAlpha = 1; });
     }
-    if (p.selo && !capa) { x.save(); x.translate(W / 2, 1010); x.rotate(-.36); x.font = fonte('Black', 150); x.textAlign = 'center'; x.textBaseline = 'middle'; x.globalAlpha = .2; x.fillStyle = '#fff'; x.fillText(p.selo, 0, 0); x.restore(); }
+    if (!capa) dagua(x, p.selo);
   }
   return { cores: p.cores, desenha, ativa };
 }
@@ -104,16 +107,16 @@ export function pintor(cv, modo) {
   const gl = cv.getContext('webgl', { alpha: false, preserveDrawingBuffer: true, antialias: false, powerPreference: 'low-power' }); if (!gl) throw new Aviso('Este navegador não consegue mostrar os vídeos. Abra no Chrome atualizado.');
   const sh = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); return q; }, p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 u;void main(){u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'));
-  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 u;uniform sampler2D b,m,o;uniform mat3 c;uniform float j;float q(vec2 k){vec2 v=clamp(u,.003,.997)*.5+k*.5;return j>.5?texture2D(b,vec2(.5+v.x*.5,v.y)).r:texture2D(m,v).r;}void main(){vec3 f=j>.5&&j<1.5?texture2D(b,vec2(clamp(u.x,.002,.998)*.5,u.y)).rgb:texture2D(b,u).rgb;f=min(f+c*(j>1.5?texture2D(m,u).rgb:vec3(q(vec2(0.)),q(vec2(1.,0.)),q(vec2(0.,1.)))),1.);vec4 l=texture2D(o,u);gl_FragColor=vec4(l.rgb+f*(1.-l.a),1.);}'));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 u;uniform sampler2D b,m,o;uniform mat3 c;uniform float j;uniform vec4 g;uniform vec3 h;float q(vec2 k){vec2 v=clamp(u,.003,.997)*.5+k*.5;return j>.5?texture2D(b,vec2(.5+v.x*.5,v.y)).r:texture2D(m,v).r;}void main(){vec3 f=j>.5&&j<1.5?texture2D(b,vec2(clamp(u.x,.002,.998)*.5,u.y)).rgb:texture2D(b,u).rgb;f=min(f+c*(j>1.5?texture2D(m,u).rgb:vec3(q(vec2(0.)),q(vec2(1.,0.)),q(vec2(0.,1.)))),1.);if(g.w>0.)f+=h*g.w*exp(-pow(distance(u*vec2(1080.,1920.),g.xy)/g.z,1.3));vec4 l=texture2D(o,u);gl_FragColor=vec4(l.rgb+f*(1.-l.a),1.);}'));
   gl.linkProgram(p); gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   ['b', 'm', 'o'].forEach((n, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.uniform1i(gl.getUniformLocation(p, n), i); });
-  gl.uniform1f(gl.getUniformLocation(p, 'j'), +modo || 0); const uc = gl.getUniformLocation(p, 'c'), ov = tela(cv.width, cv.height), ox = ov.getContext('2d'); ox.scale(cv.width / W, cv.height / H); let cam, limpa;
+  gl.uniform1f(gl.getUniformLocation(p, 'j'), +modo || 0); const uc = gl.getUniformLocation(p, 'c'), ug = gl.getUniformLocation(p, 'g'), uh = gl.getUniformLocation(p, 'h'), ov = tela(cv.width, cv.height), ox = ov.getContext('2d'); ox.scale(cv.width / W, cv.height / H); let cam, limpa;
   return {
-    marca(c) { cam = c; limpa = false; gl.uniformMatrix3fv(uc, false, c.cores); },
+    marca(c) { cam = c; limpa = false; gl.uniformMatrix3fv(uc, false, c.cores); gl.uniform4f(ug, 0, 0, 1, 0); if (c.cor) gl.uniform3fv(uh, c.cor); },
     quadro(t, base, mapas, capa) {
       const sobe = (i, s) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s); };
       sobe(0, base); if (mapas) sobe(1, mapas); if (cam.ativa(t) || !limpa || capa) { limpa = !capa && !cam.ativa(t); cam.desenha(ox, t, capa); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); sobe(2, ov); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
-      gl.viewport(0, 0, cv.width, cv.height); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); if (gl.isContextLost()) throw new Aviso('Faltou memória no aparelho. Feche outros aplicativos e tente de novo.');
+      if (cam.luz) gl.uniform4fv(ug, cam.luz(t) || [0, 0, 1, 0]); gl.viewport(0, 0, cv.width, cv.height); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); if (gl.isContextLost()) throw new Aviso('Faltou memória no aparelho. Feche outros aplicativos e tente de novo.');
     },
     perdeu: () => gl.isContextLost(),
     fecha() { gl.getExtension('WEBGL_lose_context')?.loseContext(); }
@@ -140,10 +143,10 @@ export async function junta(urls, { texto, soma = () => {}, sinal, tipo = 'video
 
 /* ---------- capas da biblioteca: uma placa só para todas ---------- */
 /* vídeo com arte de capa usa a arte. O quadro do vídeo só entra se não tiver arte ou se ela falhar; aí avisa em falhou(vídeo, porque) */
-const emFoto = (c, q) => new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('a capa não virou imagem')), 'image/jpeg', q)), abreArte = async (mo, k) => createImageBitmap(await junta(mo.arq[k], { texto: mo.texto, tipo: 'image/webp' })), arteDe = async (mo, k, p) => { const i = await abreArte(mo, k); try { return desenhaArte(i, p); } finally { i.close(); } };
+const emFoto = (c, q) => new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('a capa não virou imagem')), 'image/jpeg', q)), abreArte = async (mo, k) => createImageBitmap(await junta(mo.arq[k], { texto: mo.texto, tipo: 'image/webp' })), arteDe = async (mo, k, p) => { const i = await abreArte(mo, k); try { return desenhaArte(i, p, mo.cena, CONTAS); } finally { i.close(); } };
 export const temArte = mo => !!mo.arq.arte?.length;
 /* capa de um pacote que ainda está no aparelho, para conferir antes de publicar */
-export const capaDoPacote = async (b, p) => emFoto(desenhaArte(await createImageBitmap(b), p), .88);
+export const capaDoPacote = async (b, p, cena) => emFoto(desenhaArte(await createImageBitmap(b), p, cena, CONTAS), .88);
 /* a capa grande, 1080x1920, para baixar */
 export const capaGrande = async (mo, p) => emFoto(await arteDe(mo, mo.arq.arteg?.length ? 'arteg' : 'arte', p), .94);
 export function fazCapas(falhou) {
@@ -154,7 +157,7 @@ export function fazCapas(falhou) {
     capa(mo) {
       const k = mo.id + '|' + (mo.v || 0) + '|' + (mo.arq.arte?.[0] || ''); if (feitas.has(k)) return feitas.get(k); const n = vez, vale = () => { if (n !== vez) throw new DOMException('', 'AbortError'); }, naFila = f => { const r = fila.then(f); fila = r.catch(() => {}); return r; }, p = (async () => {
         /* a arte carrega por fora da fila: se uma demorar, as outras capas não esperam */
-        if (temArte(mo)) try { const i = await abreArte(mo, 'arte'); try { return await naFila(async () => { vale(); const b = await emFoto(desenhaArte(i, prep), .88); vale(); return URL.createObjectURL(b); }); } finally { i.close(); } } catch (e) { if (e.name === 'AbortError') throw e; console.error(e); falhou?.(mo, e.message || String(e)); }
+        if (temArte(mo)) try { const i = await abreArte(mo, 'arte'); try { return await naFila(async () => { vale(); const b = await emFoto(desenhaArte(i, prep, mo.cena, CONTAS), .88); vale(); return URL.createObjectURL(b); }); } finally { i.close(); } } catch (e) { if (e.name === 'AbortError') throw e; console.error(e); falhou?.(mo, e.message || String(e)); }
         const f = await fonteDe(mo); return naFila(async () => { vale(); if (!pt || pt.perdeu()) { cv = tela(540, 960); pt = pintor(cv, 1); } pt.marca(camada(prep, mo)); pt.quadro(mo.capa ?? 1.7, f, null, true); return URL.createObjectURL(await emFoto(cv, .84)); });
       })(); feitas.set(k, p); p.catch(() => feitas.get(k) === p && feitas.delete(k)); return p;
     }

@@ -2,6 +2,7 @@
    O pacote da capa é uma imagem só, dividida em seis partes: fundo, frente, recorte da frente / cor 1, cor 2, céu.
    Só mudam a logo e as cores de cada empresa. */
 import { borra, longe } from './conta.js';
+import { capa02 } from './conta02.js';
 const W = 1080, H = 1920, CX = 540, CY = 430, tela = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 /* desenho dos raios de luz, igual ao do gerar.py */
 const RU = [301, 430, 465, 530, 753, 673, 750, 814, 674, 581, 591, 415, 238, 257, 214, 264, 306, 513, 513, 493, 333, 542, 335, 566, 617, 628, 469, 459, 387, 431, 481, 591, 778, 798, 823, 819, 632, 562, 499, 322, 400, 485, 528, 449, 474, 297, 433, 437, 472, 419, 490, 452, 514, 472, 729, 689, 470, 244, 201, 0, 167, 297, 491, 513, 662, 476, 430, 472, 660, 654, 804, 817, 727, 639, 657, 665, 818, 880, 1000, 795, 603, 454, 486, 418, 560, 796, 870, 625, 586, 671, 666, 498, 758, 772, 602, 492, 751, 721, 672, 774, 669, 625, 383, 489, 395, 419, 228, 492, 347, 391, 393, 494, 450, 458, 529, 588, 481, 478, 506, 484, 659, 835, 694, 774, 806, 589, 658, 627, 457, 393, 469, 234, 310, 379, 461, 466, 575, 475, 674, 509, 536, 610, 721, 537, 651, 691, 503, 425, 385, 202, 174, 427, 432, 654, 761, 846, 580, 594, 567, 721, 688, 861, 859, 900, 801, 806, 723, 907, 801, 841, 642, 647, 399, 321, 278, 322, 202, 300, 271, 140, 301].map(v => v / 1000);
@@ -20,9 +21,13 @@ function contorno(c) {
 }
 const le = (a, w, h, x, y) => { const i = Math.floor(x), j = Math.floor(y); if (i < -1 || j < -1 || i >= w || j >= h) return 0; const u = x - i, v = y - j, g = (p, q) => p < 0 || q < 0 || p >= w || q >= h ? 0 : a[q * w + p]; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
 /* arte: o pacote já aberto. p: a marca preparada. Devolve a tela pronta, no tamanho do pacote */
-export function desenhaArte(arte, p) {
-  const w = Math.round(arte.width / 3), h = Math.round(arte.height / 2), S = w / W; if (Math.abs(h / w - H / W) > .01) throw new Error('pacote da capa com medida errada'); const lg = p.daCapa, ct = p.contorno ||= p.estilo.modo === 'placa' ? contorno(lg) : { letras: false }, e = Math.min(780 / lg.nucleo.w, 290 / lg.nucleo.h) * p.estilo.tam / 100, sombra = p.estilo.sombra / 100 * .9, cg = p.cg.map(v => v / 255), claro = cg.map(v => v * .45 + .55), rai = cg.map(v => v * .6 + .4);
-  const t = tela(w, h), x = t.getContext('2d', { willReadFrequently: true }), parte = n => { x.drawImage(arte, n % 3 * w, (n / 3 | 0) * h, w, h, 0, 0, w, h); return x.getImageData(0, 0, w, h); }; const sai = parte(0), o = sai.data, ceu = parte(5).data, F = new Float32Array(w * h * 3), A = new Float32Array(w * h);
+/* cena '02': o modelo tem capa e selo próprios */
+export function desenhaArte(arte, p, cena, contas) {
+  const w = Math.round(arte.width / 3), h = Math.round(arte.height / 2), S = w / W; if (Math.abs(h / w - H / W) > .01) throw new Error('pacote da capa com medida errada');
+  const t = tela(w, h), x = t.getContext('2d', { willReadFrequently: true }), parte = n => { x.drawImage(arte, n % 3 * w, (n / 3 | 0) * h, w, h, 0, 0, w, h); return x.getImageData(0, 0, w, h); };
+  if (cena === '02') { const c = parte(5).data; parte(0); const cs = capa02(x, w, h, c, p, contas); return frente(x.getImageData(0, 0, w, h), cs); }
+  const lg = p.daCapa, ct = p.contorno ||= p.estilo.modo === 'placa' ? contorno(lg) : { letras: false }, e = Math.min(780 / lg.nucleo.w, 290 / lg.nucleo.h) * p.estilo.tam / 100, sombra = p.estilo.sombra / 100 * .9, cg = p.cg.map(v => v / 255), claro = cg.map(v => v * .45 + .55), rai = cg.map(v => v * .6 + .4);
+  const sai = parte(0), o = sai.data, ceu = parte(5).data, F = new Float32Array(w * h * 3), A = new Float32Array(w * h);
   for (let j = 0, i = 0; j < h; j++) for (let q = 0; q < w; q++, i++) { const X = (q + .5) / S - 1 - CX, Y = (j + .5) / S - 1 - CY, r = Math.hypot(X, Y), a = Math.atan2(Y, X) / 6.283185307 + 1, l = Math.exp(-((r / 520) ** 1.3)) * .75 + Math.exp(-((r / 230) ** 1.3)) * .35, b = (raio(a, .0455) * raio(a, .235)) ** 1.6 * 3.25 * Math.exp(-r / 620) * Math.min(1, r / 160) * (.12 + .88 * ceu[i * 4] / 255); for (let c = 0; c < 3; c++) F[i * 3 + c] = l * cg[c] + b * rai[c]; }
   /* só o pedaço em volta da logo */
   const lw = lg.width * e, lh = lg.height * e, x0 = Math.max(0, Math.floor((CX - lw / 2 - 130) * S)), x1 = Math.min(w, Math.ceil((CX + lw / 2 + 130) * S)), y0 = Math.max(0, Math.floor((CY - lh / 2 - 130) * S)), y1 = Math.min(h, Math.ceil((CY + lh / 2 + 130) * S)), bw = x1 - x0, bh = y1 - y0, n = bw * bh, G = new Float32Array(n), V = new Float32Array(n), fator = ct.k / e, ox = CX - ct.w / fator / 2, oy = CY - ct.h / fator / 2;
@@ -32,6 +37,9 @@ export function desenhaArte(arte, p) {
   for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const q = j * bw + i, g = (y0 + j) * w + x0 + i, m = vi[q] * .8, s = 1 - sb[q] * sombra, al = T[q * 4 + 3] / 255; for (let c = 0; c < 3; c++) F[g * 3 + c] = ((F[g * 3 + c] * (1 - m) + m * (cg[c] * .05 + .015) + G[q] * 1.1 * claro[c] + gb[q] * 1.5 * cg[c]) * s) * (1 - al) + T[q * 4 + c] / 255 * al; A[g] = (m * s + 1 - s) * (1 - al) + al; }
   for (let i = 0; i < A.length; i++) for (let c = 0; c < 3; c++) o[i * 4 + c] = o[i * 4 + c] * (1 - A[i]) + Math.min(1, F[i * 3 + c]) * 255;
   /* por cima: frase, letras em 3D e as três imagens, com as cores da empresa */
-  const fr = parte(1).data, re = parte(2).data, m1 = parte(3).data, m2 = parte(4).data, cs = p.cores; for (let i = 0, q = 0; i < A.length; i++, q += 4) { const al = 1 - re[q] / 255, a = m1[q], b = m2[q]; for (let c = 0; c < 3; c++) o[q + c] = o[q + c] * al + fr[q + c] + a * cs[c] + b * cs[3 + c]; }
+  return frente(sai, p.cores);
+  function frente(sai, cs) {
+  const o = sai.data, fr = parte(1).data, re = parte(2).data, m1 = parte(3).data, m2 = parte(4).data; for (let i = 0, q = 0; i < w * h; i++, q += 4) { const al = 1 - re[q] / 255, a = m1[q], b = m2[q]; for (let c = 0; c < 3; c++) o[q + c] = o[q + c] * al + fr[q + c] + a * cs[c] + b * cs[3 + c]; }
   x.putImageData(sai, 0, 0); return t;
+  }
 }
