@@ -27,6 +27,20 @@ function contorno(c) {
   for (let i = 0; i < L.length; i++) { const q = Math.abs(Math.sqrt(de[i]) - Math.sqrt(fo[i])); if (q >= 9) { continue; } const a = i % w, b = i / w | 0; let me = 1e9, o = 0; for (let j = 0; j < N; j += 2) { const u = C[2 * j] - a, v = C[2 * j + 1] - b, r = u * u + v * v; if (r < me) { me = r; o = j; } } o /= N; L[i] = Math.exp(-((q / 2.3) ** 2)) * (.5 + Math.exp(-((T - o + 1) % 1) / .13) + Math.exp(-((T + .5 - o + 1) % 1) / .13)) * .8; }
   return { w, h, k, L, s: Float32Array.from(s), letras };
 }
+/* logo para a capa, sem nenhum fundo branco: tira o branco de trás (e de dentro das letras) e, se a logo for escura, clareia só o que sumiria no vidro escuro */
+export function logoDaCapa(c) {
+  const w = c.width, h = c.height, t = tela(w, h), x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0); const im = x.getImageData(0, 0, w, h), d = im.data, n = w * h, men = i => Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]), cinza = i => Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) - men(i) < 26, be = [];
+  for (let i = 0; i < n; i++) { const q = i % w, r = i / w | 0; if ((q < 3 || r < 3 || q >= w - 3 || r >= h - 3) && d[i * 4 + 3] > 200) be.push(i); }
+  let cheio = 0, claro = 0; for (let i = 0; i < n; i++) if (d[i * 4 + 3] > 200) { cheio++; if (men(i) > 225 && cinza(i)) claro++; }
+  const beira = be.filter(i => men(i) > 195 && cinza(i)), temFundo = cheio > n * .7 && (beira.length > be.length * .6 && be.length > (w + h) * 2 || claro > cheio * .4);
+  if (temFundo) {
+    const T = beira.length ? Math.max(190, Math.min(238, men(beira.sort((a, b) => men(a) - men(b))[beira.length * .05 | 0]) - 6)) : 232, fora = new Uint8Array(n), o = d.slice(); for (let i = 0; i < n; i++) fora[i] = d[i * 4 + 3] < 30 || men(i) >= T && cinza(i) ? 1 : 0;
+    for (let i = 0; i < n; i++) { if (fora[i]) { d[i * 4 + 3] = 0; continue; } const q = i % w, r = i / w | 0; let perto = false, f = i, me = men(i); for (let v = Math.max(0, r - 2); v <= Math.min(h - 1, r + 2); v++) for (let u = Math.max(0, q - 2); u <= Math.min(w - 1, q + 2); u++) { const j = v * w + u; if (fora[j]) perto = true; else { const m = Math.min(o[j * 4], o[j * 4 + 1], o[j * 4 + 2]); if (m < me) { me = m; f = j; } } } if (!perto) continue; let a = 0, b = 0; for (let k = 0; k < 3; k++) { const z = 255 - o[f * 4 + k]; a += z * (255 - o[i * 4 + k]); b += z * z; } for (let k = 0; k < 3; k++) d[i * 4 + k] = o[f * 4 + k]; d[i * 4 + 3] = Math.round(Math.min(1, b ? a / b : 1) * o[i * 4 + 3]); }
+  }
+  let tot = 0, esc = 0, bra = 0; const li = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, brilho = i => .2126 * li(d[i * 4]) + .7152 * li(d[i * 4 + 1]) + .0722 * li(d[i * 4 + 2]); for (let i = 0; i < n; i++) if (d[i * 4 + 3] > 128) { tot++; if (brilho(i) < .07) esc++; else if (men(i) > 215) bra++; }
+  if (tot < n * .72 && esc > tot * .08 && bra < tot * .06) for (let i = 0; i < n; i++) { if (!d[i * 4 + 3]) continue; const k = Math.min(1, Math.max(0, (.09 - brilho(i)) / .035)); for (let q = 0; q < 3; q++) d[i * 4 + q] += (255 - d[i * 4 + q]) * k; }
+  x.putImageData(im, 0, 0); return t;
+}
 const le = (a, w, h, x, y) => { const i = Math.floor(x), j = Math.floor(y); if (i < -1 || j < -1 || i >= w || j >= h) return 0; const u = x - i, v = y - j, g = (p, q) => p < 0 || q < 0 || p >= w || q >= h ? 0 : a[q * w + p]; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
 /* arte: o pacote já aberto. p: a marca preparada. Devolve a tela pronta, no tamanho do pacote */
 export function desenhaArte(arte, p) {
