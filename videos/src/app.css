@@ -57,3 +57,4 @@ dialog.mo:is(.ok,.er0) .mt{display:block}dialog.mo .mt h2{font-size:28px;line-he
 .bo img.pr{object-position:center}
 /* a capa pronta já tem texto embaixo: o nome ocupa uma linha só */
 .cap.ar .im .nv{padding-top:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg2 .qt{margin-left:6px;min-width:22px;padding:0 6px;border-radius:11px;background:#eceef1;color:#15171a;font-size:13px;line-height:22px;text-align:center}

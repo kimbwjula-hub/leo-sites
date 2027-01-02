@@ -14,10 +14,22 @@ const lum = c => c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.0
 const contr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }, longe = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 /* clareia ou escurece só o necessário para a cor ficar dentro da faixa de brilho */
 function faixa(c, lo, hi) { const alvo = lum(c) < lo ? 255 : 0; for (let k = 0; k < 60; k++) { const d = c.map(v => v + (alvo - v) * k / 59), l = lum(d); if (l >= lo && l <= hi) return d; } return c; }
+/* cores da logo, da mais forte para a mais fraca. Forte é a que chama mais a atenção: cor viva pesa mais que tamanho,
+   e cor apagada, quase preta ou quase branca perde a vez. Azul escuro com laranja dá laranja na frente e azul no apoio */
 export function coresDaLogo(img) {
-  const n = 90, c = tela(n, n), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, g = {};
-  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const p = [d[i], d[i + 1], d[i + 2]], a = Math.max(...p), s = a ? (a - Math.min(...p)) / a : 0; if (s < .25 || a < 45) continue; const o = g[p.map(v => v >> 5).join()] ||= { n: 0, s: [0, 0, 0] }, k = .4 + s; o.n += k; p.forEach((v, j) => o.s[j] += v * k); }
-  const r = []; for (const o of Object.values(g).sort((a, b) => b.n - a.n)) { const q = o.s.map(v => v / o.n); if (r.every(w => longe(w, q) > 75)) r.push(q); if (r.length === 4) break; }
+  const n = 120, c = tela(n, n), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, P = [], li = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 200) continue; const p = [d[i], d[i + 1], d[i + 2]], [r, g, b] = p.map(li), l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+    const L = .2104542553 * l + .793617785 * m - .0040720468 * s, A = 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, B = .0259040371 * l + .7827717662 * m - .808675766 * s, C = Math.hypot(A, B); if (C > .045 && L > .16) P.push({ p, L, C, h: (Math.atan2(B, A) * 180 / Math.PI + 360) % 360 });
+  }
+  const G = [], tot = P.length, perto = (a, b) => Math.abs((a - b + 540) % 360 - 180); let R = P;
+  while (G.length < 6 && R.length > Math.max(20, tot * .012)) { // junta por tom: degradê e sombra da mesma cor contam como uma só
+    const t = new Float64Array(36); for (const q of R) t[q.h / 10 | 0] += q.C; let me = 0, k = 0; for (let i = 0; i < 36; i++) { const v = t[(i + 35) % 36] + t[i] + t[(i + 1) % 36]; if (v > me) { me = v; k = i; } } let sx = 0, sy = 0; for (const q of R) if (perto(q.h, k * 10 + 5) < 16) { sx += Math.cos(q.h * Math.PI / 180) * q.C; sy += Math.sin(q.h * Math.PI / 180) * q.C; }
+    const h = (Math.atan2(sy, sx) * 180 / Math.PI + 360) % 360, g = R.filter(q => perto(q.h, h) < 17); R = R.filter(q => perto(q.h, h) >= 17); if (g.length < Math.max(12, tot * .012)) continue;
+    /* claro e escuro do mesmo tom viram duas cores quando são bem diferentes */
+    const md = g.reduce((a, q) => a + q.L, 0) / g.length, cl = g.filter(q => q.L >= md), es = g.filter(q => q.L < md), mL = l => l.reduce((a, q) => a + q.L, 0) / l.length; G.push(...Math.min(cl.length, es.length) > g.length * .15 && mL(cl) - mL(es) > .2 ? [cl, es] : [g]);
+  }
+  const r = []; for (const o of G.map(g => { let w = 0, L = 0, C = 0; const s = [0, 0, 0]; for (const q of g) { const k = q.C * q.C; w += k; L += q.L * k; C += q.C * k; q.p.forEach((v, j) => s[j] += v * k); } L /= w; C /= w; return { cor: s.map(v => v / w), f: Math.sqrt(g.length / tot) * C ** 1.3 * (L < .5 ? Math.max(.25, 1 - (.5 - L) * 2.6) : L > .77 && C < .14 ? .55 : L > .84 ? .8 : 1), C }; }).filter((o, i, l) => o.C > Math.max(...l.map(q => q.C)) * .4).sort((a, b) => b.f - a.f)) if (r.every(w => longe(w, o.cor) > 60) && r.length < 4) r.push(o.cor);
   return r.map(deHex);
 }
 
