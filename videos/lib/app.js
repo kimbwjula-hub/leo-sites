@@ -1,6 +1,7 @@
 /* Área do cliente. Tudo aqui parte do cliente da sessão: nenhum pedido escolhe de quem são os dados. */
 import { Erro, json, sorteia, sha, igual, hashSenha, hoje, limite, limpo, texto, imagem, zapOk, senhaOk, config, leAjuste, cookie, APP, anota, abreApp, DIA } from './base.js';
-import { janela, instante } from './datas.js';
+import { janela, instante, soma } from './datas.js';
+import { TERMOS } from './publico.js';
 import { situacao, inicioUso, restam, chaveMarca, EXTRA } from './conta.js';
 import { codigo } from './pix.js';
 import { vitrine, paraTela, leModelo, enderecos, semeia, entregaPedaco, FECHADOS } from './modelos.js';
@@ -20,7 +21,7 @@ async function inicio(x, semVisto) {
   const quer = c.teste || s.e === 'encerrada', pl = quer ? (await x.db.prepare('SELECT id,nome,preco,prontos,videos,texto FROM planos WHERE publico=1 ORDER BY ordem,preco').all()).results : [], cod = n => pix && n > 0 ? codigo(pix, n) : null;
   return {
     hoje: h, ver: x.cli.papel === 2, ajuda: f.ajuda, recebe: pix?.nome || '',
-    conta: { id: c.id, nome: c.nome, wa: c.wa, insta: c.insta, cidade: c.cidade, logo: c.logo, cor1: c.cor1, cor2: c.cor2, frase: c.frase, ...s, prontos: c.prontos, usados: u.n, restam: restam(c, s, u.n, u.extra), vira: c.teste ? null : janela(c.vence, c.dia, h).fim, videos: c.videos, preco: c.preco, vence: c.vence, plano: c.plano, planoNome: pn[0]?.nome || '', liberado: !!c.liberado, codigo: c.codigo, entrada: lg[0]?.wa || '', pagador: c.pagador, pediuSair: !!c.sai, excluir: !!c.excluir, quer: c.quer },
+    conta: { id: c.id, visita: c.origem === 'visita', nome: c.nome, wa: c.wa, insta: c.insta, cidade: c.cidade, logo: c.logo, cor1: c.cor1, cor2: c.cor2, frase: c.frase, ...s, prontos: c.prontos, usados: u.n, restam: restam(c, s, u.n, u.extra), vira: c.teste ? null : janela(c.vence, c.dia, h).fim, videos: c.videos, preco: c.preco, vence: c.vence, plano: c.plano, planoNome: pn[0]?.nome || '', liberado: !!c.liberado, codigo: c.codigo, entrada: lg[0]?.wa || '', pagador: c.pagador, pediuSair: !!c.sai, excluir: !!c.excluir, quer: c.quer },
     pix: c.preco > 0 && !c.teste && !['encerrada', 'pausada'].includes(s.e) ? cod(c.preco) : null, planos: pl.map(p => ({ ...p, pix: cod(p.preco) })), pagos: pg, exclusivos: en, abas: v.abas,
     modelos: v.modelos.map(m => ({ ...paraTela(m, 'a'), novo: !meus.has(m.id) && m.saiu > novoDesde && !!c.visto || undefined, meu: meus.get(m.id)?.ultimo, feito: !!meus.get(m.id)?.feito })),
     antigos: cr.filter(q => q.marca === mk && !v.modelos.some(m => m.id === q.modelo)).map(q => ({ id: q.modelo, nome: q.nome, ultimo: q.ultimo, feito: !!q.feito }))
@@ -32,7 +33,7 @@ export const app = {
   /* autoriza um vídeo: conta no limite na hora. Repetir o mesmo vídeo, com a mesma empresa, é grátis */
   async 'POST baixar'(x, denovo) {
     const h = hoje(), [c, f] = await Promise.all([leC(x), config(x.db)]), m = await leModelo(x, x.b.modelo), s = situacao(c, h, f.tolerancia), mk = chaveMarca(c.nome), ex = await x.db.prepare('SELECT * FROM criacoes WHERE cliente=? AND modelo=? AND marca=?').bind(c.id, m.id, mk).first(), nega = (motivo, msg) => { throw new Erro(msg, 402, { motivo }); };
-    if (ex ? !s.refaz : !s.usa) nega(s.e, MOTIVO[s.e] || 'Sua conta não está liberada agora.'); if (!ex && m.estado !== 'no_ar') throw new Erro('Esse vídeo saiu da biblioteca.', 404); if (c.teste && !c.liberado && !ex) nega('liberar', 'Falta liberar o seu vídeo grátis.');
+    if (c.origem === 'visita') nega('dados', 'Coloque o nome e o WhatsApp da sua empresa para fazer o vídeo.'); if (ex ? !s.refaz : !s.usa) nega(s.e, MOTIVO[s.e] || 'Sua conta não está liberada agora.'); if (!ex && m.estado !== 'no_ar') throw new Erro('Esse vídeo saiu da biblioteca.', 404); if (c.teste && !c.liberado && !ex) nega('liberar', 'Falta liberar o seu vídeo grátis.');
     await limite(x.db, 'bx-' + c.id, 40, 86400, 'Você já baixou muitos vídeos hoje. Tente de novo amanhã.'); const t = sorteia(), a = Date.now(), ts = await sha(t); let id = ex?.id;
     if (ex) await x.db.prepare('UPDATE criacoes SET senha=?,expira=?,ultimo=?,vezes=vezes+1,falhou=NULL WHERE id=?').bind(ts, a + 36e5, a, ex.id).run();
     else { // confere e grava no mesmo comando: dois toques juntos não passam do limite
@@ -45,7 +46,14 @@ export const app = {
   async 'POST baixei'(x) { await x.db.prepare('UPDATE criacoes SET feito=?,falhou=NULL,senha=NULL,expira=0 WHERE id=? AND cliente=?').bind(Date.now(), Number(x.b.id) || 0, x.cli.cliente).run(); return inicio(x, 1); },
   /* o aparelho não conseguiu: o dono fica sabendo e pode mandar o vídeo pronto */
   async 'POST falhou'(x) { const r = await x.db.prepare('UPDATE criacoes SET falhou=? WHERE id=? AND cliente=? AND feito IS NULL AND falhou IS NULL RETURNING nome').bind(limpo(x.b.porque, 120) || 'não terminou', Number(x.b.id) || 0, x.cli.cliente).first(); if (r) { const c = await leC(x); avisa(x, 'Vídeo não saiu', `${c.nome} não conseguiu baixar "${r.nome}".`, '#c/' + c.id); } return { ok: 1 }; },
-  async 'POST empresa'(x) { const c = await leC(x), d = dadosMarca(x.b); await x.db.prepare('UPDATE clientes SET nome=?,wa=?,insta=?,cidade=?,cor1=?,cor2=?,frase=? WHERE id=?').bind(...d, c.id).run(); return { ok: 1 }; },
+  /* só as cores: não precisa de nome nem WhatsApp */
+  async 'POST cores'(x) { const c = await leC(x), d = dadosMarca({ nome: 'ok', cor1: x.b.cor1, cor2: x.b.cor2 }); await x.db.prepare('UPDATE clientes SET cor1=?,cor2=? WHERE id=?').bind(d[4], d[5], c.id).run(); return { ok: 1 }; },
+  async 'POST empresa'(x) { const c = await leC(x), d = dadosMarca(x.b);
+    if (c.origem === 'visita') { // a visita virou cadastro: o teste começa agora
+      const wa = zapOk(x.b.wa, 1), f = await config(x.db), h = hoje(), fim = soma(h, f.dias); await limite(x.db, 'novo-' + x.ip, 5, 86400, 'Já foram criadas várias contas daqui hoje. Fale com a gente no WhatsApp.'); if (await x.db.prepare('SELECT 1 FROM logins WHERE wa=?1 UNION SELECT 1 FROM clientes WHERE wa=?1').bind(wa).first()) throw new Erro('Esse WhatsApp já tem conta. Toque em Já tenho conta.', 409);
+      await x.db.prepare("UPDATE clientes SET origem='site',teste=?,vence=?,dia=?,prontos=?,liberado=?,aceite=?,criado=? WHERE id=?").bind(fim, fim, +fim.slice(8), f.gratis, f.liberar === 'hora' ? 1 : 0, TERMOS + ' ' + h, Date.now(), c.id).run(); avisa(x, 'Cadastro novo', `${d[0]} entrou para testar.`, '#c/' + c.id);
+    }
+    await x.db.prepare('UPDATE clientes SET nome=?,wa=?,insta=?,cidade=?,cor1=?,cor2=?,frase=? WHERE id=?').bind(...d, c.id).run(); return { ok: 1 }; },
   async 'POST logo'(x) { const c = await leC(x); return { logo: await poeLogo(x, c.id, x.b.dado) }; },
   async 'POST aprovar'(x) { const u = await x.db.prepare("UPDATE entregas SET estado='aprovado',pedido='' WHERE id=? AND cliente=?").bind(Number(x.b.video) || 0, x.cli.cliente).run(); if (!u.meta.changes) throw new Erro('Este vídeo não está mais aqui.', 404); return inicio(x, 1); },
   async 'POST ajuste'(x) {
@@ -54,14 +62,14 @@ export const app = {
   },
   /* avisou que pagou: segura a conta por 3 dias, uma vez por vencimento */
   async 'POST paguei'(x) {
-    const h = hoje(), [c, f] = await Promise.all([leC(x), config(x.db)]), s = situacao(c, h, f.tolerancia), nome = limpo(x.b.pagador, 60); if (nome.length < 3) throw new Erro('Escreva o nome de quem fez o Pix, para a gente achar no extrato.'); await limite(x.db, 'pg-' + c.id, 6, 86400); let quer = c.quer, v = c.preco;
+    const h = hoje(), [c, f] = await Promise.all([leC(x), config(x.db)]), s = situacao(c, h, f.tolerancia), nome = limpo(x.b.pagador, 60); if (c.origem === 'visita') throw new Erro('Primeiro coloque o nome e o WhatsApp da empresa.'); if (nome.length < 3) throw new Erro('Escreva o nome de quem fez o Pix, para a gente achar no extrato.'); await limite(x.db, 'pg-' + c.id, 6, 86400); let quer = c.quer, v = c.preco;
     if (x.b.plano || c.teste || s.e === 'encerrada') { const p = await x.db.prepare('SELECT id,preco FROM planos WHERE id=? AND publico=1').bind(Number(x.b.plano) || 0).first(); if (!p) throw new Erro('Escolha um plano primeiro.'); quer = p.id; v = p.preco; }
     const de = c.negou === c.vence ? Date.now() - 4 * DIA : Date.now(); // já usou neste vencimento: avisa de novo, mas não libera
     await x.db.prepare('UPDATE clientes SET pagou=?,pagador=?,quer=? WHERE id=?').bind(de, nome, quer, c.id).run(); avisa(x, 'Pix para conferir', `${c.nome}: R$ ${v.toFixed(2).replace('.', ',')}, no nome de ${nome}.`, '#inicio'); return inicio(x, 1);
   },
   /* cria ou troca a senha. Depois da senha, o link antigo para de valer e os outros aparelhos saem */
   async 'POST senha'(x) {
-    const c = await leC(x), l = await x.db.prepare('SELECT * FROM logins WHERE cliente=?').bind(c.id).first(), nova = senhaOk(x.b.nova), sal = sorteia(); let wa = l?.wa; await limite(x.db, 'sn-' + c.id, 8, 900);
+    const c = await leC(x); if (c.origem === 'visita') throw new Erro('Primeiro coloque o nome e o WhatsApp da empresa.'); const l = await x.db.prepare('SELECT * FROM logins WHERE cliente=?').bind(c.id).first(), nova = senhaOk(x.b.nova), sal = sorteia(); let wa = l?.wa; await limite(x.db, 'sn-' + c.id, 8, 900);
     if (l && !(c.chave && x.b.atual === undefined)) { if (!igual(await hashSenha(String(x.b.atual ?? '').slice(0, 200), l.sal), l.hash)) throw new Erro('A senha atual está errada.', 403); }
     if (!l) { wa = zapOk(x.b.wa, 1); if (c.wa && wa !== c.wa) throw new Erro('Use o WhatsApp que está no seu cadastro.'); if (await x.db.prepare('SELECT 1 FROM logins WHERE wa=?').bind(wa).first()) throw new Erro('Esse WhatsApp já entra em outra conta. Fale com a gente.', 409); }
     await x.db.batch([x.db.prepare('INSERT INTO logins (cliente,wa,sal,hash,criado) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(cliente) DO UPDATE SET sal=?3,hash=?4').bind(c.id, wa, sal, await hashSenha(nova, sal), Date.now()), x.db.prepare('UPDATE clientes SET chave=NULL,wa=CASE WHEN wa=\'\' THEN ? ELSE wa END WHERE id=?').bind(wa, c.id), x.db.prepare('DELETE FROM acessos WHERE cliente=?').bind(c.id)]); await anota(x, c.id, 'senha nova');

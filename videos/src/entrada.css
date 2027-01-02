@@ -18,3 +18,5 @@ body:not(.so1) .vi{position:sticky;top:0;height:100dvh;aspect-ratio:auto;border-
 .vc{position:absolute;inset:0}@media (min-width:900px) and (min-height:520px){body:not(.so1) .vc{inset:auto}}
 /* textos legais */
 .lei{display:block;max-width:720px;padding-bottom:64px}.lei h1{margin:18px 0 6px}.lei h2{margin:30px 0 8px}.lei p,.lei li{max-width:68ch;margin-top:8px}.lei ul{list-style:disc;padding-left:20px}.lei a{text-decoration:underline;text-underline-offset:3px}
+
+.esp>*{visibility:hidden}#abr{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#fff;font-size:20px;visibility:visible}
